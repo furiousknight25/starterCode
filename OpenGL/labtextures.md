@@ -57,10 +57,6 @@ The key function that transfers the host memory of the image to the device is th
 void glTexImage2D(  GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void * data);
 
 Q: Read over the manual page (linked above). What are the other internal formats that can be specified for a texture?
-    According to the OpenGL `glTexImage2D` specification, `internalformat` can be one of three categories:
-    - Base internal formats: `GL_DEPTH_COMPONENT`, `GL_DEPTH_STENCIL`, `GL_RED`, `GL_RG`, `GL_RGB`, `GL_RGBA`.
-    - Sized internal formats (specifying bit depth and representation): e.g., `GL_R8`, `GL_RG8`, `GL_RGB8`, `GL_RGBA8`, `GL_R16`, `GL_RGB16`, `GL_RGBA16`, floating-point formats like `GL_R16F`, `GL_RGB16F`, `GL_RGBA16F`, `GL_RGB32F`, `GL_RGBA32F`, sRGB formats `GL_SRGB8` / `GL_SRGB8_ALPHA8`, integer formats (`GL_R8I`, `GL_RGBA8UI`, etc.), and depth/stencil formats (`GL_DEPTH_COMPONENT16`, `GL_DEPTH_COMPONENT24`, `GL_DEPTH24_STENCIL8`).
-    - Generic compressed internal formats: `GL_COMPRESSED_RED`, `GL_COMPRESSED_RG`, `GL_COMPRESSED_RGB`, `GL_COMPRESSED_RGBA`, `GL_COMPRESSED_SRGB`, `GL_COMPRESSED_SRGB_ALPHA`.
 
  
 Step 2 - Add Texture Coordinates to your VBO and VAO
@@ -112,58 +108,26 @@ Specular Texture Map: Link to Canvas Image for Specular Texture Map of Earth
 
 
 Q: Read over the manual page (linked above). What are the other internal formats that can be specified for a texture?
-    According to the OpenGL `glTexImage2D` specification, `internalformat` can be one of three categories:
-    - Base internal formats: `GL_DEPTH_COMPONENT`, `GL_DEPTH_STENCIL`, `GL_RED`, `GL_RG`, `GL_RGB`, `GL_RGBA`.
-    - Sized internal formats (specifying bit depth and representation): e.g., `GL_R8`, `GL_RG8`, `GL_RGB8`, `GL_RGBA8`, `GL_R16`, `GL_RGB16`, `GL_RGBA16`, floating-point formats like `GL_R16F`, `GL_RGB16F`, `GL_RGBA16F`, `GL_RGB32F`, `GL_RGBA32F`, sRGB formats `GL_SRGB8` / `GL_SRGB8_ALPHA8`, integer formats (`GL_R8I`, `GL_RGBA8UI`, etc.), and depth/stencil formats (`GL_DEPTH_COMPONENT16`, `GL_DEPTH_COMPONENT24`, `GL_DEPTH24_STENCIL8`).
-    - Generic compressed internal formats: `GL_COMPRESSED_RED`, `GL_COMPRESSED_RG`, `GL_COMPRESSED_RGB`, `GL_COMPRESSED_RGBA`, `GL_COMPRESSED_SRGB`, `GL_COMPRESSED_SRGB_ALPHA`.
+component, stencil, red, etc.
+
 Q: What is the stride going to be for the texture coordinates if there are 2 texture coordinates following the position and normal data for each vertex?
-    Each vertex packs 3 position floats (`x, y, z`), 3 normal floats (`nx, ny, nz`), and 2 texture coordinate floats (`u, v`), for a total of 8 `GLfloat`s per vertex. Therefore, the stride is `8 * sizeof(GLfloat)` (32 bytes), and the byte offset for attribute location 2 (`in_TexCoord`) in `glVertexAttribPointer` is `(void*)(6 * sizeof(GLfloat))` (24 bytes).
+hmm, I think 8 for the stride
 
 Q: What OpenGL GLSL function is needed to query the texel color from the texture unit in the fragment shader?  Provide an example of this function being called to store the diffuse coefficient.
-    In modern core-profile GLSL (`#version 330 core`), the `texture(sampler2D, vec2)` function queries the texel color at the interpolated `(u, v)` coordinate (replacing older `texture2D`). For example, in `OpenGL/BlinnPhong.glsl`:
-    ```glsl
-    vec3 kd = texture(diffuseTexture, texCoord).rgb;
-    ```
+      kd = texture(diffuseTexture, texCoord).rgb;
 
 Q: What uniform variables need to be passed to the vertex shader in the Blinn Phong shader code?  Why are these uniform variables sent along?  What uniform variables are used in the fragment shader in the Blinn Phong code? Why are some used in only the vertex shader, some used in only the fragment shader and why may some be used in both shaders?
-    - Vertex shader uniforms (`OpenGL/VertexShaderWithMatrix.glsl`):
-      - `modelMatrix`, `viewMatrix`, `projMatrix` (`mat4`): transform vertex positions from object space to world space, view space, and clip space (`gl_Position`), and compute `vertexWorldPos` for lighting vectors.
-      - `normalMatrix` (`mat4`): inverse-transpose of `modelMatrix`, used to transform surface normals accurately into world space (especially under non-uniform scaling).
-      - `lightPosWorld` (`vec4`) and `eyePosWorld` (`vec4`): world-space light and camera positions, used per vertex to compute `lightDir` and `viewDir` so the rasterizer interpolates them across each triangle.
-    - Fragment shader uniforms (`OpenGL/BlinnPhong.glsl`):
-      - `diffuseTexture` (`sampler2D`) and `specularTexture` (`sampler2D`), plus `useDiffuseTexture` / `useSpecularTexture` (`int`) and fallback `diffuseComponent` / `diffuseColor` (`vec3`): determine the diffuse reflectance `kd` (sampled from the texture unit) and specular reflectance `ks` (either uniform or sampled from the specular map).
-      - `specularColor` (`vec3`) and `specularExponent` (`float`): control highlight color and shininess exponent `p` in `ks * pow(max(0.0, dot(n, h)), p)`.
-    - Why vertex-only vs. fragment-only vs. shared:
-      - Transformation matrices only operate on per-vertex geometry positions and normals, so only the vertex shader needs them.
-      - Material parameters and `sampler2D` texture units drive per-pixel shading and texel lookups, so only the fragment shader needs them.
-      - World-space light/camera uniforms (`lightPosWorld`, `eyePosWorld`) or `modelMatrix` can live in only the vertex shader (when computing interpolated directions per vertex) or in the fragment shader / both shaders (when computing per-fragment directions or distance attenuation directly at each fragment).
+modelmatrix, view marix, proj, vetx world pos normal plight pos and eyeworld, these are constants
+
+uniform sampler2D diffuseTexture;
+uniform sampler2D specularTexture;
+uniform int useDiffuseTexture;
+uniform int useSpecularTexture;
+in vec2 texCoord;
 
 Q: Does the sampler2D uniform store the texture data?  If so, how? If not, what does it store?
-    No. A `sampler2D` uniform does not store the pixel/texel data itself. The image data resides on the GPU inside an OpenGL texture object (uploaded via `glTexImage2D`) bound to a texture unit (such as `GL_TEXTURE0` or `GL_TEXTURE1`). The `sampler2D` uniform only stores an integer texture unit index (e.g., `0` or `1`, set via `glUniform1i`), telling the fragment shader which bound texture unit to sample from.
-
+no it stores a int that is an id for the texture
 
 Q: How did you have to solve this problem?
-    - Step 2 (VBO/VAO): Updated the vertex layout across all meshes (`setupTexturedMeshVAO` in `OpenGL/glfwExample.cpp`) to interleave 8 floats per vertex `(x, y, z, nx, ny, nz, u, v)` with stride `8 * sizeof(GLfloat)` and added `layout(location = 2) in vec2 in_TexCoord` at byte offset `6 * sizeof(GLfloat)`.
-    - Step 3 & Step 4 (Shaders + Single Textured Object): Updated `OpenGL/VertexShaderWithMatrix.glsl` to pass `texCoord` out for barycentric interpolation, and augmented `OpenGL/BlinnPhong.glsl` (and `OpenGL/Lambertian.glsl`) with `uniform sampler2D diffuseTexture` so `kd = texture(diffuseTexture, texCoord).rgb` replaces the diffuse term while keeping the Blinn-Phong specular highlight. Demonstrated on both a textured triangle (`Mesh 0`) and a textured quad (`Mesh 2`) using `OpenGL/map.png` and `examples/scenes/scenes_B/images/textureMapCalibration.png`.
-    - Step 5 (Texture Atlas): Implemented `buildTextureAtlasBoxBuffer` in `OpenGL/glfwExample.cpp` (`Mesh 3`), placing 6 square faces of a box (12 triangles) into a single VBO where different faces sample distinct quadrants of a single texture atlas (`[0.0, 0.5] x [0.5, 1.0]`, `[0.5, 1.0] x [0.5, 1.0]`, `[0.0, 0.5] x [0.0, 0.5]`, `[0.5, 1.0] x [0.0, 0.5]`), tested with both `textureCalibrationNumberGrid.png` and `OpenGL/map.png`.
-    - Bonus (Earth Diffuse + Specular Sphere): Implemented `buildUVSphereBuffer` (`Mesh 4`) with smooth latitude/longitude `(u, v)` coordinates (avoiding antimeridian wrap seams), bound `OpenGL/earth_daymap_2k.png` to `GL_TEXTURE0` (`diffuseTexture = 0`) and `OpenGL/earth_specular_map_2k.png` to `GL_TEXTURE1` (`specularTexture = 1`), and sampled `ks = texture(specularTexture, texCoord).rgb` in `OpenGL/BlinnPhong.glsl` so oceans reflect sharp specular highlights while continents stay matte.
-
+change the vbo, setup the uvs, apply shader based on uniforms
 Q: Commit your code, and also turn in images that illustrate what you did. Describe how you accomplished this.
-    Generated verification screenshots in `OpenGL/screenshots/` (also capturable live by pressing `C` or passing `--screenshot`):
-    - Step 4 (Single Textured Object with Blinn-Phong):
-      - `OpenGL/screenshots/step4_quad_map.png` (`OpenGL/map.png` on a quad)
-      - `OpenGL/screenshots/step4_quad_calib.png` (`textureMapCalibration.png` on a quad)
-      - `OpenGL/screenshots/step4_triangle_map.png` (`OpenGL/map.png` on the single triangle)
-    - Step 5 (Texture Atlas Box in a Single VBO):
-      - `OpenGL/screenshots/step5_atlas_box_grid.png` (`textureCalibrationNumberGrid.png` quadrants `00-44`, `05-49`, `55-99` on separate faces)
-      - `OpenGL/screenshots/step5_atlas_box_map.png` (`OpenGL/map.png` quadrants on separate box faces)
-    - Bonus (Earth Sphere with Diffuse + Specular Texture Maps):
-      - `OpenGL/screenshots/bonus_earth_blinnphong.png` (Blinn-Phong showing ocean-only specular highlight)
-      - `OpenGL/screenshots/bonus_earth_lambertian.png` (Lambertian comparison without specular highlight)
-
-    Build and run from the repository root:
-    ```bash
-    cmake --build buildVCPkg --target glfwExample
-    ./buildVCPkg/OpenGL/glfwExample
-    ```
-    Interactive controls: `M` cycles meshes (`Single Triangle -> Two Triangles -> Textured Quad [Step 4] -> Atlas Box [Step 5] -> Earth Sphere [Bonus] -> OBJ Model`), `1/2/3` switches shaders (`Lambertian / Blinn-Phong / Normal`), `X` cycles single textures, `T` toggles texturing on/off, `P` toggles perspective/ortho, `C` saves a screenshot, `W/A/S/D` moves the camera, and `ESC` exits.
