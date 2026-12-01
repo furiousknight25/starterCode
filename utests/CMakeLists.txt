@@ -27,6 +27,18 @@ set(UTESTS
   utest_bvh
   )
 
+add_executable(utest_renderlib utest_renderlib.cpp)
+target_link_libraries(utest_renderlib
+  PRIVATE
+  Catch2::Catch2WithMain
+  renderlib
+)
+target_compile_definitions(utest_renderlib
+  PRIVATE
+  STARTERCODE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+)
+catch_discover_tests(utest_renderlib)
+
 # 
 # For each of the executables named in ${UTESTS}, compile them into a
 # boost unit test for use by the CMake CTest system.

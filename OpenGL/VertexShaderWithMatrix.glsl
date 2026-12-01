@@ -2,6 +2,7 @@
 
 layout(location = 0) in vec3 in_Position;
 layout(location = 1) in vec3 in_Normal;
+layout(location = 2) in vec2 in_TexCoord;
 
 uniform mat4 projMatrix;
 uniform mat4 viewMatrix;
@@ -14,6 +15,7 @@ uniform vec4 eyePosWorld;
 out vec4 normal;
 out vec4 lightDir;
 out vec4 viewDir;
+out vec2 texCoord;
 
 void main(void)
 {
@@ -40,6 +42,9 @@ void main(void)
         ePos = vec4(0.0, 0.0, 3.0, 1.0);
     }
     viewDir = normalize(ePos - vertexWorldPos);
+
+    // Pass through texture coordinates for barycentric interpolation across the triangle
+    texCoord = in_TexCoord;
 
     // Output clip space position
     gl_Position = projMatrix * viewMatrix * vertexWorldPos;

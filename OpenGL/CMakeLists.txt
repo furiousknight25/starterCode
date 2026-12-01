@@ -19,7 +19,14 @@ else()
     target_link_libraries(glfwExample PRIVATE OpenGL::GL)
 endif()
 
-target_link_libraries (glfwExample PRIVATE PNG::PNG)
-target_link_libraries (glfwExample PRIVATE ZLIB::ZLIB)
+target_link_libraries (glfwExample PRIVATE PNG::PNG ZLIB::ZLIB)
 target_link_libraries (glfwExample PRIVATE cs4212-util)
 
+add_executable(subwayDebug
+  subwayDebug.cpp
+)
+target_link_libraries(subwayDebug PRIVATE renderlib)
+target_compile_definitions(subwayDebug
+  PRIVATE
+  STARTERCODE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+)

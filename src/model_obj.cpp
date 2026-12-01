@@ -77,9 +77,9 @@ ModelOBJ::~ModelOBJ()
 void ModelOBJ::bounds(float center[3], float &width, float &height,
                       float &length, float &radius) const
 {
-    float xMax = std::numeric_limits<float>::min();
-    float yMax = std::numeric_limits<float>::min();
-    float zMax = std::numeric_limits<float>::min();
+    float xMax = std::numeric_limits<float>::lowest();
+    float yMax = std::numeric_limits<float>::lowest();
+    float zMax = std::numeric_limits<float>::lowest();
 
     float xMin = std::numeric_limits<float>::max();
     float yMin = std::numeric_limits<float>::max();

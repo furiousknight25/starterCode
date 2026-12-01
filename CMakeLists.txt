@@ -80,6 +80,7 @@ find_package(OpenGL REQUIRED)
 find_package(GLEW REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
 # not using Vulkan at the moment
 # find_package(Vulkan)
@@ -94,7 +95,15 @@ endif()
 add_subdirectory(src)
 
 # Add my renderlib
-# add_subdirectory(renderlib)
+add_subdirectory(renderlib)
+
+# Godot 4 GDExtension bridge (opt-out via -DBUILD_GODOT_BRIDGE=OFF for standalone coursework builds)
+option(BUILD_GODOT_BRIDGE "Build Godot GDExtension bridge" ON)
+if(BUILD_GODOT_BRIDGE)
+  set_target_properties(cs4212-util PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(renderlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  add_subdirectory(godot_bridge)
+endif()
 
 # Some examples
 add_subdirectory(examples)
