@@ -7,23 +7,16 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
-add_library(renderlib STATIC
-  src/GLContext.cpp
-  src/ShaderProgram.cpp
-  src/SceneAssets.cpp
-  src/PaintAtlas.cpp
-  src/PBOReadback.cpp
-  src/SubwayRenderer.cpp
-)
+add_library(renderlib INTERFACE)
 
 target_include_directories(renderlib
-  PUBLIC
+  INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${stb_SOURCE_DIR}
 )
 
 target_link_libraries(renderlib
-  PUBLIC
+  INTERFACE
     GLEW::GLEW
     glfw
     glm::glm
@@ -32,17 +25,25 @@ target_link_libraries(renderlib
 )
 
 if(APPLE)
-  target_link_libraries(renderlib PUBLIC
+  target_link_libraries(renderlib INTERFACE
     "-framework OpenGL"
     "-framework Cocoa"
     "-framework IOKit"
     "-framework CoreVideo"
   )
 else()
-  target_link_libraries(renderlib PUBLIC OpenGL::GL)
+  target_link_libraries(renderlib INTERFACE OpenGL::GL)
 endif()
 
 target_compile_definitions(renderlib
-  PUBLIC
+  INTERFACE
     RENDERLIB_DEFAULT_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
 )
+
+if(WIN32)
+  target_compile_definitions(renderlib
+    INTERFACE
+      NOMINMAX
+      WIN32_LEAN_AND_MEAN
+  )
+endif()

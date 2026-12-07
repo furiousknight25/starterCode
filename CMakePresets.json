@@ -33,6 +33,17 @@
         "__comment__": "Set VCPKG_ROOT to your local vcpkg installation path",
         "VCPKG_ROOT": "C:/Users/willemsn/dev/vcpkg"
       }
+    },
+    {
+      "name": "windows-release",
+      "binaryDir": "${sourceDir}/buildWinRelease",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>",
+        "GODOTCPP_USE_STATIC_CPP": "ON"
+      }
     }
   ]
 }

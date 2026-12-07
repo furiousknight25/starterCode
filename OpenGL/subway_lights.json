@@ -1,0 +1,448 @@
+{
+  "schema_version": 1,
+  "coordinate_space": "opengl_y_up",
+  "world": {
+    "ambient_color": [
+      0.05087608844041824,
+      0.05087608844041824,
+      0.05087608844041824
+    ],
+    "ambient_strength": 1.0
+  },
+  "camera": {
+    "name": "Camera",
+    "type": "ORTHO",
+    "orthographic": true,
+    "position": [
+      7.35889,
+      5.62831,
+      5.24579
+    ],
+    "target": [
+      -8.50111,
+      5.62831,
+      5.24579
+    ],
+    "forward": [
+      -1.0,
+      -0.0,
+      0.0
+    ],
+    "ortho_scale": 18.7,
+    "ortho_half_height": 9.35,
+    "fov_deg": 61.0415
+  },
+  "lights": [
+    {
+      "name": "Point",
+      "type": "point",
+      "position": [
+        -1.24833,
+        3.89464,
+        2.30256
+      ],
+      "direction": [
+        0.41199,
+        -0.5941,
+        0.69087
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 257.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.002",
+      "type": "point",
+      "position": [
+        -1.24833,
+        3.79563,
+        11.25258
+      ],
+      "direction": [
+        0.41199,
+        -0.5941,
+        0.69087
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 257.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.003",
+      "type": "point",
+      "position": [
+        -8.29569,
+        0.38308,
+        6.78137
+      ],
+      "direction": [
+        0.99438,
+        0.08929,
+        0.05693
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 462.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.004",
+      "type": "point",
+      "position": [
+        -0.47513,
+        -1.1942,
+        10.05502
+      ],
+      "direction": [
+        0.41199,
+        -0.5941,
+        0.69087
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 104.6,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.005",
+      "type": "point",
+      "position": [
+        -0.47513,
+        -1.36528,
+        0.87373
+      ],
+      "direction": [
+        0.41199,
+        -0.5941,
+        0.69087
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 78.9,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.006",
+      "type": "spot",
+      "position": [
+        0.96676,
+        9.86868,
+        9.73118
+      ],
+      "direction": [
+        -0.03909,
+        -0.99911,
+        0.0156
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 257.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0,
+      "spot_size_deg": 94.9113,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Point.007",
+      "type": "spot",
+      "position": [
+        0.96676,
+        9.91069,
+        0.25878
+      ],
+      "direction": [
+        -0.03909,
+        -0.99913,
+        -0.01448
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 257.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0,
+      "spot_size_deg": 94.9113,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Point.008",
+      "type": "spot",
+      "position": [
+        -1.0842,
+        14.24563,
+        10.72127
+      ],
+      "direction": [
+        -0.03909,
+        -0.49225,
+        -0.86957
+      ],
+      "color": [
+        1.0,
+        0.70637,
+        0.44373
+      ],
+      "energy": 257.0,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0,
+      "spot_size_deg": 94.9113,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Point.009",
+      "type": "point",
+      "position": [
+        -1.0842,
+        14.77474,
+        13.19215
+      ],
+      "direction": [
+        -0.03909,
+        -0.49225,
+        -0.86957
+      ],
+      "color": [
+        1.0,
+        0.0,
+        0.00864
+      ],
+      "energy": 16.1,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    },
+    {
+      "name": "Point.010",
+      "type": "spot",
+      "position": [
+        -4.13507,
+        11.42027,
+        3.90628
+      ],
+      "direction": [
+        0.63023,
+        -0.49225,
+        -0.60042
+      ],
+      "color": [
+        1.0,
+        0.74853,
+        0.68008
+      ],
+      "energy": 157.9,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0,
+      "spot_size_deg": 94.9113,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot",
+      "type": "spot",
+      "position": [
+        3.85718,
+        3.07337,
+        11.08207
+      ],
+      "direction": [
+        0.0,
+        -1.0,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 342.1,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 3.23,
+      "spot_size_deg": 62.4,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot.001",
+      "type": "spot",
+      "position": [
+        3.85718,
+        3.71967,
+        4.79488
+      ],
+      "direction": [
+        0.0,
+        -1.0,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 342.1,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 3.23,
+      "spot_size_deg": 62.4,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot.002",
+      "type": "spot",
+      "position": [
+        3.85718,
+        3.79095,
+        -1.62062
+      ],
+      "direction": [
+        0.0,
+        -1.0,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 342.1,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 3.23,
+      "spot_size_deg": 62.4,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot.003",
+      "type": "spot",
+      "position": [
+        -10.49555,
+        -0.05247,
+        -3.65323
+      ],
+      "direction": [
+        -0.3878,
+        -0.92175,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 348.3,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 4.59,
+      "spot_size_deg": 81.1,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot.004",
+      "type": "spot",
+      "position": [
+        -10.49555,
+        0.12249,
+        4.79488
+      ],
+      "direction": [
+        -0.3682,
+        -0.92975,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 348.3,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 4.59,
+      "spot_size_deg": 81.1,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Spot.005",
+      "type": "spot",
+      "position": [
+        -10.49555,
+        -0.05247,
+        12.41817
+      ],
+      "direction": [
+        -0.48603,
+        -0.87394,
+        -0.0
+      ],
+      "color": [
+        1.0,
+        0.70828,
+        0.50893
+      ],
+      "energy": 348.3,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 4.59,
+      "spot_size_deg": 81.1,
+      "spot_blend": 0.15
+    },
+    {
+      "name": "Sun",
+      "type": "directional",
+      "position": [
+        5.28031,
+        7.15092,
+        3.42541
+      ],
+      "direction": [
+        -0.47173,
+        -0.78239,
+        -0.40662
+      ],
+      "color": [
+        0.46036,
+        0.45391,
+        0.53119
+      ],
+      "energy": 0.48,
+      "cutoff_distance": 40.0,
+      "use_custom_distance": false,
+      "radius": 0.0
+    }
+  ]
+}

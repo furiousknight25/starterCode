@@ -1,3 +1,7 @@
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
+#undef STB_IMAGE_IMPLEMENTATION
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -62,7 +66,6 @@ int main(int argc, char* argv[]) {
 #endif
 
     std::string subwayPath = resolveExistingPath("OpenGL/subway.obj", sourceRoot);
-    std::string enemyPath = resolveExistingPath("issac.obj", sourceRoot);
     std::string shaderDir = resolveExistingPath("renderlib/shaders", sourceRoot);
 #ifdef RENDERLIB_DEFAULT_SHADER_DIR
     if (!fs::exists(shaderDir)) {
@@ -72,20 +75,24 @@ int main(int argc, char* argv[]) {
 
     std::string dumpFramePath;
     std::string dumpScorePath;
+    std::string animClipName;
+    float animTimeSec = 0.0f;
     int renderSize = kDefaultSize;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--subway" && i + 1 < argc) {
             subwayPath = argv[++i];
-        } else if (arg == "--enemy" && i + 1 < argc) {
-            enemyPath = argv[++i];
         } else if (arg == "--size" && i + 1 < argc) {
             renderSize = std::max(128, std::stoi(argv[++i]));
         } else if (arg == "--dump-frame" && i + 1 < argc) {
             dumpFramePath = argv[++i];
         } else if (arg == "--dump-score" && i + 1 < argc) {
             dumpScorePath = argv[++i];
+        } else if (arg == "--anim" && i + 1 < argc) {
+            animClipName = argv[++i];
+        } else if (arg == "--anim-time" && i + 1 < argc) {
+            animTimeSec = std::max(0.0f, std::stof(argv[++i]));
         }
     }
 
@@ -111,21 +118,16 @@ int main(int argc, char* argv[]) {
     std::cout << "[subwayDebug] Loaded " << subwayPath
               << " (" << renderer.getObjectNames().size() << " objects)" << std::endl;
 
-    bool hasEnemy = false;
-    if (fs::exists(enemyPath)) {
-        if (renderer.registerEnemyArchetype("issac", enemyPath, 1.8f, err)) {
-            hasEnemy = true;
-            std::cout << "[subwayDebug] Loaded enemy archetype: " << enemyPath << std::endl;
-        } else {
-            std::cerr << "[subwayDebug] Warning loading enemy: " << err << std::endl;
-        }
-    }
+    const auto& camHint = renderer.sceneCameraHint();
+    const CameraPreset kStationPreset = camHint.valid
+        ? CameraPreset{camHint.position, camHint.target, camHint.fovDeg}
+        : CameraPreset{glm::vec3(7.36f, 5.63f, 5.25f), glm::vec3(-8.5f, 5.63f, 5.25f), 61.045f};
+    const CameraPreset kLowerShopPreset{
+        kStationPreset.pos - glm::vec3(0.0f, 12.0f, 0.0f),
+        kStationPreset.target - glm::vec3(0.0f, 12.0f, 0.0f),
+        kStationPreset.fov};
 
-    // Camera presets derived from subway.obj layout (+X looking -X toward station & train doors)
-    const CameraPreset kStationPreset{glm::vec3(5.2f, 0.10f, 0.06f), glm::vec3(-8.5f, 0.10f, 0.06f), 32.0f};
-    const CameraPreset kTrainZoomPreset{glm::vec3(-7.7f, -1.55f, -2.0f), glm::vec3(-9.8f, -1.55f, -2.0f), 64.0f};
-
-    int camMode = 0; // 0 = Station Arena, 1 = Train Car Shop Zoom, 2 = Free Camera
+    int camMode = 0; // 0 = Station Arena, 1 = Lower Underground Shop Pan, 2 = Free Camera
     glm::vec3 curCamPos = kStationPreset.pos;
     glm::vec3 curCamTarget = kStationPreset.target;
     float curCamFov = kStationPreset.fov;
@@ -134,15 +136,17 @@ int main(int argc, char* argv[]) {
     float yawDeg = 180.0f;
     float pitchDeg = -3.0f;
 
-    glm::vec2 enemyPos2D(static_cast<float>(renderSize) * 0.5f, static_cast<float>(renderSize) * 0.52f);
-    float enemyScale = 1.0f;
-    float hurtFlash = 0.0f;
     float brushRadius = 36.0f;
     bool doorsVisible = true;
+    size_t clipCursor = 0;
 
     renderer.setCamera(curCamPos, curCamTarget, curCamFov);
-    if (hasEnemy) {
-        renderer.upsertEnemy(1, "issac", enemyPos2D, glm::vec3(0.0f), 0.0f, enemyScale);
+    if (!animClipName.empty()) {
+        if (renderer.playAnimation(animClipName, false)) {
+            renderer.advanceAnimation(animTimeSec);
+        } else {
+            std::cerr << "[subwayDebug] Animation clip not found: " << animClipName << std::endl;
+        }
     }
 
     if (offscreenMode) {
@@ -150,7 +154,6 @@ int main(int argc, char* argv[]) {
         renderer.renderFrame(0.0f);
         renderer.splatInk(glm::vec2(renderSize * 0.36f, renderSize * 0.50f), 65.0f, true);
         renderer.splatInk(glm::vec2(renderSize * 0.64f, renderSize * 0.50f), 65.0f, false);
-        renderer.splatInk(enemyPos2D, 45.0f, true);
         renderer.renderFrame(0.25f);
 
         int whitePx = 0, blackPx = 0;
@@ -179,11 +182,10 @@ int main(int argc, char* argv[]) {
               << "  Right Mouse Drag/Click: Splat BLACK ink\n"
               << "  [ / ]                 : Shrink / Grow ink brush\n"
               << "  1 / 2 / 3 / 4         : View Lit / ScoreMask / PaintAtlas / Depth\n"
-              << "  C                     : Cycle Camera (Station -> Train Shop Zoom -> FreeCam)\n"
+              << "  C                     : Cycle Camera (Station -> Lower Shop Pan -> FreeCam)\n"
               << "  O                     : Toggle Orthographic / Perspective projection\n"
+              << "  N / L                 : Play next exported rig clip / Reset rest pose\n"
               << "  WASD + Q/E + Arrows   : Move & look in FreeCam mode\n"
-              << "  I / J / K / L         : Move 3D enemy in 2D screen space\n"
-              << "  F                     : Trigger enemy hurt flash\n"
               << "  H                     : Toggle train doors (doorl*) visibility\n"
               << "  T                     : Toggle GL_NEAREST / GL_LINEAR texture filter\n"
               << "  P                     : Print ink counts + FPS stats\n"
@@ -198,7 +200,8 @@ int main(int argc, char* argv[]) {
         return fired;
     };
 
-    bool prevC = false, prevH = false, prevT = false, prevF = false, prevP = false, prevR = false, prevO = false;
+    bool prevC = false, prevH = false, prevT = false, prevP = false, prevR = false, prevO = false;
+    bool prevN = false, prevL = false;
     bool prev1 = false, prev2 = false, prev3 = false, prev4 = false;
 
     double lastTime = glfwGetTime();
@@ -224,8 +227,23 @@ int main(int argc, char* argv[]) {
         if (keyJustPressed(GLFW_KEY_C, prevC)) {
             camMode = (camMode + 1) % 3;
             std::cout << "[Camera] Mode -> "
-                      << (camMode == 0 ? "Station View" : (camMode == 1 ? "Train Car Zoom" : "FreeCam"))
+                      << (camMode == 0 ? "Station View" : (camMode == 1 ? "Lower Underground Shop Pan" : "FreeCam"))
                       << std::endl;
+        }
+        if (keyJustPressed(GLFW_KEY_N, prevN)) {
+            const auto clips = renderer.animationClipNames();
+            if (!clips.empty()) {
+                const std::string& clip = clips[clipCursor % clips.size()];
+                ++clipCursor;
+                renderer.playAnimation(clip, false);
+                std::cout << "[Anim] Playing clip: " << clip << std::endl;
+            } else {
+                std::cout << "[Anim] No exported clips in subway_rig.json" << std::endl;
+            }
+        }
+        if (keyJustPressed(GLFW_KEY_L, prevL)) {
+            renderer.resetAnimationPose();
+            std::cout << "[Anim] Reset pose" << std::endl;
         }
         if (keyJustPressed(GLFW_KEY_O, prevO)) {
             const bool nextOrtho = !renderer.isOrthographic();
@@ -236,6 +254,7 @@ int main(int argc, char* argv[]) {
         if (keyJustPressed(GLFW_KEY_H, prevH)) {
             doorsVisible = !doorsVisible;
             renderer.setObjectVisible("doorl", doorsVisible);
+            renderer.setObjectVisible("doorr", doorsVisible);
             renderer.setObjectVisible("doorl.001", doorsVisible);
             renderer.setObjectVisible("doorl.002", doorsVisible);
             renderer.setObjectVisible("doorl.003", doorsVisible);
@@ -246,10 +265,6 @@ int main(int argc, char* argv[]) {
             const bool nextNearest = !renderer.isTextureFilterNearest();
             renderer.setTextureFilterNearest(nextNearest);
             std::cout << "[TextureFilter] " << (nextNearest ? "GL_NEAREST" : "GL_LINEAR") << std::endl;
-        }
-
-        if (keyJustPressed(GLFW_KEY_F, prevF)) {
-            hurtFlash = 1.0f;
         }
 
         if (keyJustPressed(GLFW_KEY_R, prevR)) {
@@ -266,7 +281,7 @@ int main(int argc, char* argv[]) {
 
         // Camera update
         if (camMode == 0 || camMode == 1) {
-            const CameraPreset& goal = (camMode == 0) ? kStationPreset : kTrainZoomPreset;
+            const CameraPreset& goal = (camMode == 0) ? kStationPreset : kLowerShopPreset;
             const float blend = 1.0f - std::exp(-5.5f * dt);
             curCamPos = glm::mix(curCamPos, goal.pos, blend);
             curCamTarget = glm::mix(curCamTarget, goal.target, blend);
@@ -295,24 +310,6 @@ int main(int argc, char* argv[]) {
             curCamTarget = curCamPos + fwd * 8.0f;
         }
         renderer.setCamera(curCamPos, curCamTarget, curCamFov);
-
-        // Move 3D test enemy in 2D screen space (0..1080)
-        const float enemyMove = 320.0f * dt;
-        if (glfwGetKey(win, GLFW_KEY_J) == GLFW_PRESS) enemyPos2D.x -= enemyMove;
-        if (glfwGetKey(win, GLFW_KEY_L) == GLFW_PRESS) enemyPos2D.x += enemyMove;
-        if (glfwGetKey(win, GLFW_KEY_I) == GLFW_PRESS) enemyPos2D.y -= enemyMove;
-        if (glfwGetKey(win, GLFW_KEY_K) == GLFW_PRESS) enemyPos2D.y += enemyMove;
-        hurtFlash = std::max(0.0f, hurtFlash - 2.2f * dt);
-
-        if (hasEnemy) {
-            renderer.upsertEnemy(
-                1,
-                "issac",
-                enemyPos2D,
-                glm::vec3(0.0f, static_cast<float>(now) * 0.9f, std::sin(static_cast<float>(now) * 2.0f) * 0.15f),
-                hurtFlash,
-                enemyScale);
-        }
 
         // Mouse click/drag ink splats
         double mx = 0.0, my = 0.0;

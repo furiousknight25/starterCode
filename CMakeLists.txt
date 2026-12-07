@@ -101,7 +101,6 @@ add_subdirectory(renderlib)
 option(BUILD_GODOT_BRIDGE "Build Godot GDExtension bridge" ON)
 if(BUILD_GODOT_BRIDGE)
   set_target_properties(cs4212-util PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  set_target_properties(renderlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
   add_subdirectory(godot_bridge)
 endif()
 
