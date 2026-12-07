@@ -25,7 +25,7 @@ target_link_libraries (glfwExample PRIVATE cs4212-util)
 add_executable(subwayDebug
   subwayDebug.cpp
 )
-target_link_libraries(subwayDebug PRIVATE renderlib)
+target_link_libraries(subwayDebug PRIVATE renderlib PNG::PNG ZLIB::ZLIB)
 target_compile_definitions(subwayDebug
   PRIVATE
   STARTERCODE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"

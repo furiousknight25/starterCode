@@ -21,7 +21,6 @@ target_link_libraries(renderlib
     glfw
     glm::glm
     nlohmann_json::nlohmann_json
-    cs4212-util
 )
 
 if(APPLE)

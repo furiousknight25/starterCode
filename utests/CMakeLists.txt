@@ -32,6 +32,7 @@ target_link_libraries(utest_renderlib
   PRIVATE
   Catch2::Catch2WithMain
   renderlib
+  cs4212-util
 )
 target_compile_definitions(utest_renderlib
   PRIVATE

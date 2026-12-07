@@ -18,12 +18,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-win-x64-static-${{ hashFiles('vcpkg.json') }}
+
       - name: Configure CMake (x64-windows-static)
         shell: pwsh
         run: |
           $vcpkgRoot = ($env:VCPKG_INSTALLATION_ROOT) -replace '\\', '/'
           if (-not $vcpkgRoot) { $vcpkgRoot = "C:/vcpkg" }
           $outDir = ("${{ github.workspace }}/dist/bin") -replace '\\', '/'
+          $cacheDir = ("${{ github.workspace }}/vcpkg_cache") -replace '\\', '/'
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          $env:VCPKG_DEFAULT_BINARY_CACHE = $cacheDir
           cmake -S . -B build `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="$vcpkgRoot/scripts/buildsystems/vcpkg.cmake" `
@@ -46,10 +55,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install X11 & OpenGL dev headers for vcpkg GLFW/GLEW
+      - name: Install build & X11/OpenGL dev packages for vcpkg
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+          sudo apt-get install -y build-essential pkg-config autoconf autoconf-archive automake libtool libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
 
       - name: Configure CMake (x64-linux)
         run: |
