@@ -1,6 +1,7 @@
 #version 410 core
 
 layout(location = 0) out vec4 out_Color;
+layout(location = 1) out vec4 out_PropMask;
 
 layout(std140) uniform FrameUBO {
     mat4 uView;
@@ -40,6 +41,8 @@ uniform float uMaterialAlpha;
 uniform float uInvertSweep;
 uniform int uPaintable;
 uniform int uOpaquePass;
+uniform int uForegroundProp;
+uniform int uPropId;
 
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
@@ -61,27 +64,32 @@ void main() {
     if (uOpaquePass == 1 && finalAlpha < 0.5) {
         discard;
     }
-    if (uOpaquePass == 0 && finalAlpha < 0.01) {
-        discard;
-    }
 
     vec3 baseColor = texAlbedo.rgb * uBaseDiffuse;
     bool isPaintedInk = false;
+    bool isForeground = (uForegroundProp == 1);
 
-    if (uPaintable == 1) {
+    if (uPaintable == 1 && !isForeground) {
         vec2 paintUV = uAtlasRect.xy + clamp(vUV, 0.0, 1.0) * uAtlasRect.zw;
         vec4 paint = texture(uPaintAtlas, paintUV);
         if (paint.a > 0.1) {
+            const vec3 kP1Ink = vec3(0.9333333, 0.6, 0.0);
+            const vec3 kP2Ink = vec3(0.0, 0.5764706, 0.5176471);
             vec3 inkRgb = paint.rgb;
             if (uInvertSweep > 0.0) {
                 float topFrac = (uViewport.y - gl_FragCoord.y) / max(1.0, uViewport.y);
                 if (topFrac <= uInvertSweep) {
-                    inkRgb = (paint.a > 0.75) ? vec3(0.03, 0.03, 0.04) : vec3(1.0);
+                    inkRgb = (paint.a > 0.75) ? kP2Ink : kP1Ink;
                 }
             }
             baseColor = pow(inkRgb, vec3(2.2));
             isPaintedInk = true;
+            finalAlpha = 1.0;
         }
+    }
+
+    if (uOpaquePass == 0 && !isPaintedInk && finalAlpha < 0.01) {
+        discard;
     }
 
     vec3 n = normalize(vWorldNormal);
@@ -93,7 +101,7 @@ void main() {
     vec3 lit = (uAmbientColor.rgb * uAmbientColor.w) * baseColor;
     int lightCount = clamp(uLightCount, 0, 32);
     float specExp = max(4.0, uShininess * 0.25);
-    float specWeight = (isPaintedInk || uShininess <= 2.0)
+    float specWeight = (isPaintedInk || isForeground || uShininess <= 2.0)
         ? 0.0
         : (0.04 * smoothstep(2.0, 220.0, uShininess));
     const float kInvFourPi = 0.07957747;
@@ -136,7 +144,10 @@ void main() {
         }
 
         float nDotL = max(dot(n, l), 0.0);
-        if (nDotL <= 0.0) {
+        if (isForeground) {
+            // Flatter, wrap-lit foreground response so dark sides remain distinct and readable.
+            nDotL = mix(0.48, max(dot(n, l) * 0.5 + 0.5, 0.0), 0.55);
+        } else if (nDotL <= 0.0) {
             continue;
         }
 
@@ -149,13 +160,27 @@ void main() {
     if (isPaintedInk) {
         // Keep team ink legible even inside unlit subway alcoves.
         lit = max(lit, baseColor * max(0.05, uLightingConfig.w));
+    } else if (isForeground) {
+        // Lift unlit floor and gently compress shadows for a clean foreground silhouette look.
+        lit = mix(lit, max(lit, baseColor * 0.65), 0.72);
     }
 
-    float luma = dot(lit, vec3(0.2126, 0.7152, 0.0722));
-    float peak = max(lit.r, max(lit.g, lit.b));
-    lit = mix(lit, vec3(luma), smoothstep(0.50, 2.4, peak) * 0.60);
+    if (!isForeground) {
+        float luma = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+        float peak = max(lit.r, max(lit.g, lit.b));
+        lit = mix(lit, vec3(luma), smoothstep(0.50, 2.4, peak) * 0.60);
+    }
+
     vec3 mapped = acesFilmicToneMap(lit);
     vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+    if (isForeground) {
+        // Subtle chroma lift only; black outline provides main foreground separation.
+        float sLuma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+        srgb = clamp(mix(vec3(sLuma), srgb, 1.12), vec3(0.0), vec3(1.0));
+    }
 
     out_Color = vec4(srgb, finalAlpha);
+    out_PropMask = isForeground
+        ? vec4(1.0, float((uPropId % 250) + 1) / 255.0, clamp(gl_FragCoord.z, 0.0, 1.0), 1.0)
+        : vec4(0.0, 0.0, 0.0, 1.0);
 }

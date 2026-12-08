@@ -56,6 +56,7 @@ struct SubMeshDef {
     AABB localBounds{};
     bool visible = true;
     bool paintable = true;
+    bool foregroundProp = false;
     int paintSlot = -1;
 };
 
@@ -744,10 +745,11 @@ inline bool uploadSceneMeshGPU(const SceneMeshCPU& cpuMesh,
         outGpu.materials.push_back(std::move(matGpu));
     }
 
-    // Translucent objects (e.g., glass windows) default non-paintable so ink lands behind glass.
+    // Translucent objects (e.g., train windows) default non-paintable so ink lands behind glass,
+    // except the showcase stage GLASS panel which receives ink directly in front of the backdrop.
     for (auto& sm : outGpu.subMeshes) {
         if (sm.materialIndex >= 0 && sm.materialIndex < static_cast<int>(outGpu.materials.size())) {
-            if (outGpu.materials[static_cast<size_t>(sm.materialIndex)].usesTransparency) {
+            if (outGpu.materials[static_cast<size_t>(sm.materialIndex)].usesTransparency && sm.objectName != "GLASS") {
                 sm.paintable = false;
             }
         }

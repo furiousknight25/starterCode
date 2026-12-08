@@ -76,6 +76,7 @@ int main(int argc, char* argv[]) {
     std::string dumpFramePath;
     std::string dumpScorePath;
     std::string animClipName;
+    int previewLevelIdx = 0;
     float animTimeSec = 0.0f;
     int renderSize = kDefaultSize;
 
@@ -89,6 +90,8 @@ int main(int argc, char* argv[]) {
             dumpFramePath = argv[++i];
         } else if (arg == "--dump-score" && i + 1 < argc) {
             dumpScorePath = argv[++i];
+        } else if (arg == "--level" && i + 1 < argc) {
+            previewLevelIdx = std::max(0, std::stoi(argv[++i]));
         } else if (arg == "--anim" && i + 1 < argc) {
             animClipName = argv[++i];
         } else if (arg == "--anim-time" && i + 1 < argc) {
@@ -117,6 +120,36 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "[subwayDebug] Loaded " << subwayPath
               << " (" << renderer.getObjectNames().size() << " objects)" << std::endl;
+
+    // Default prop group visibility for preview: isolate selected LEVELS subset (0 = levels_1).
+    const std::vector<std::vector<std::string>> kPreviewLevelSets = {
+        {"Plane.012", "Cylinder.007", "Cube.015", "Cylinder.010", "Plane.013", "Plane.038", "Cube.016", "Plane.039"},
+        {"Plane.040", "Cylinder.011", "Cube.017", "Cube.019", "Cube.020", "Plane.041", "Cube.023", "Plane.042"},
+        {"Plane.043", "Cylinder.012", "Cube.024", "Cube.025", "Cube.026", "Cube.027", "Cube.056", "Cube.057", "Cube.058", "Cube.059", "Cube.060", "Cube.061", "Cube.062", "Cube.063", "Cylinder.013", "Cylinder.014"},
+        {"Plane.044", "Cylinder.015", "Cube.064", "Plane.045", "Cylinder.016", "Cube.065", "Plane.046", "Cylinder.017", "Cube.066", "Plane.047"}
+    };
+    const size_t activeLevelIdx = static_cast<size_t>(previewLevelIdx) % kPreviewLevelSets.size();
+    for (size_t li = 0; li < kPreviewLevelSets.size(); ++li) {
+        const bool active = (li == activeLevelIdx);
+        for (const std::string& objName : kPreviewLevelSets[li]) {
+            renderer.setObjectPaintable(objName, false);
+            renderer.setObjectForegroundProp(objName, true);
+            renderer.setObjectVisible(objName, active);
+        }
+    }
+
+    renderer.setObjectPaintable("GLASS", true);
+    static const char* const kBehindGlass[] = {
+        "Cube.007", "Cube.008", "Cube.009", "Cube.014", "Cube.018", "Cube.021",
+        "Cube.029", "Cube.030", "Cube.031", "Cube.032", "Cube.033", "Cube.034",
+        "Cube.035", "Cube.039", "Cube.040", "Cube.041", "Cube.042", "Cube.054",
+        "Cylinder.003", "Cylinder.004", "Cylinder.005", "Paint_Layer_1", "Paint_Layer_6",
+        "Plane.003", "Plane.007", "Plane.008", "Plane.009", "Plane.010", "Plane.011",
+        "Plane.014", "Plane.018", "eyegraff", "garagedoor"
+    };
+    for (const char* objName : kBehindGlass) {
+        renderer.setObjectPaintable(objName, false);
+    }
 
     const auto& camHint = renderer.sceneCameraHint();
     const CameraPreset kStationPreset = camHint.valid
@@ -255,6 +288,8 @@ int main(int argc, char* argv[]) {
             doorsVisible = !doorsVisible;
             renderer.setObjectVisible("doorl", doorsVisible);
             renderer.setObjectVisible("doorr", doorsVisible);
+            renderer.setObjectVisible("leftdoor", doorsVisible);
+            renderer.setObjectVisible("rightdoor", doorsVisible);
             renderer.setObjectVisible("doorl.001", doorsVisible);
             renderer.setObjectVisible("doorl.002", doorsVisible);
             renderer.setObjectVisible("doorl.003", doorsVisible);

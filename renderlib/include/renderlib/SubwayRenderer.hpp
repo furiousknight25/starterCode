@@ -77,6 +77,7 @@ public:
 
     bool setObjectVisible(const std::string& objectName, bool visible);
     bool setObjectPaintable(const std::string& objectName, bool paintable);
+    bool setObjectForegroundProp(const std::string& objectName, bool isForegroundProp);
     std::vector<std::string> getObjectNames() const;
 
     /// Sets explicit 3D camera (used for train-car zoom & free-look debug).
@@ -160,6 +161,7 @@ private:
     void runDepthPrepass();
     void runBatchedSplatPass();
     void runLitPass();
+    void runOutlinePass();
     void blitSceneFlippedToFlipFbo() const;
     void drawSubMeshGeometry(const SceneMeshGPU& mesh, const SubMeshDef& sm);
     bool screenAABBIntersectsAnySplat(const AABB& localBounds, const glm::mat4& modelMat) const;
@@ -189,6 +191,10 @@ private:
     SceneLightUBOData m_lightData{};
     SceneCameraHint m_sceneCamHint{};
 
+    GLFramebuffer m_rawSceneFbo;
+    GLTexture m_rawSceneColorTex;
+    GLTexture m_propMaskTex;
+
     GLFramebuffer m_sceneFbo;
     GLTexture m_sceneColorTex;
     GLTexture m_sceneDepthTex;
@@ -210,6 +216,7 @@ private:
     ShaderProgram m_depthShader;
     ShaderProgram m_splatShader;
     ShaderProgram m_litShader;
+    ShaderProgram m_outlineShader;
     ShaderProgram m_scoreShader;
     ShaderProgram m_quadShader;
 
@@ -390,6 +397,15 @@ inline bool SubwayRenderer::loadShaders(const std::string& shaderDir, std::strin
     detail::setInt(m_litShader, "uAlbedoTex", 0);
     detail::setInt(m_litShader, "uPaintAtlas", 1);
 
+    if (!m_outlineShader.loadFromFiles((dir / "debug_quad.vert").string(),
+                                       (dir / "prop_outline.frag").string(),
+                                       outError)) {
+        return false;
+    }
+    m_outlineShader.use();
+    detail::setInt(m_outlineShader, "uSceneColorTex", 0);
+    detail::setInt(m_outlineShader, "uPropMaskTex", 1);
+
     if (!m_scoreShader.loadFromFiles((dir / "score_mask.vert").string(),
                                      (dir / "score_mask.frag").string(),
                                      outError)) {
@@ -413,9 +429,17 @@ inline bool SubwayRenderer::loadShaders(const std::string& shaderDir, std::strin
 }
 
 inline bool SubwayRenderer::createRenderTargets(int width, int height, std::string& outError) {
-    // Scene color + depth texture FBO
-    m_sceneColorTex.create();
-    glBindTexture(GL_TEXTURE_2D, m_sceneColorTex.id());
+    // Intermediate lit color + foreground prop mask + depth FBO
+    m_rawSceneColorTex.create();
+    glBindTexture(GL_TEXTURE_2D, m_rawSceneColorTex.id());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    m_propMaskTex.create();
+    glBindTexture(GL_TEXTURE_2D, m_propMaskTex.id());
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -431,10 +455,32 @@ inline bool SubwayRenderer::createRenderTargets(int width, int height, std::stri
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
 
+    m_rawSceneFbo.create();
+    glBindFramebuffer(GL_FRAMEBUFFER, m_rawSceneFbo.id());
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_rawSceneColorTex.id(), 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_propMaskTex.id(), 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, m_sceneDepthTex.id(), 0);
+    GLenum rawDrawBufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, rawDrawBufs);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        outError = "RawSceneFBO incomplete";
+        return false;
+    }
+
+    // Final post-outline scene color FBO
+    m_sceneColorTex.create();
+    glBindTexture(GL_TEXTURE_2D, m_sceneColorTex.id());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     m_sceneFbo.create();
     glBindFramebuffer(GL_FRAMEBUFFER, m_sceneFbo.id());
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_sceneColorTex.id(), 0);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, m_sceneDepthTex.id(), 0);
     GLenum drawBuf = GL_COLOR_ATTACHMENT0;
     glDrawBuffers(1, &drawBuf);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
@@ -608,6 +654,17 @@ inline bool SubwayRenderer::setObjectPaintable(const std::string& objectName, bo
     for (auto& sm : m_subwayGpu.subMeshes) {
         if (sm.objectName == objectName) {
             sm.paintable = paintable;
+            found = true;
+        }
+    }
+    return found;
+}
+
+inline bool SubwayRenderer::setObjectForegroundProp(const std::string& objectName, bool isForegroundProp) {
+    bool found = false;
+    for (auto& sm : m_subwayGpu.subMeshes) {
+        if (sm.objectName == objectName) {
+            sm.foregroundProp = isForegroundProp;
             found = true;
         }
     }
@@ -848,7 +905,7 @@ inline void SubwayRenderer::drawSubMeshGeometry(const SceneMeshGPU& mesh, const 
 }
 
 inline void SubwayRenderer::runDepthPrepass() {
-    glBindFramebuffer(GL_FRAMEBUFFER, m_sceneFbo.id());
+    glBindFramebuffer(GL_FRAMEBUFFER, m_rawSceneFbo.id());
     glViewport(0, 0, m_width, m_height);
 
     glEnable(GL_DEPTH_TEST);
@@ -942,11 +999,16 @@ inline void SubwayRenderer::runBatchedSplatPass() {
 }
 
 inline void SubwayRenderer::runLitPass() {
-    glBindFramebuffer(GL_FRAMEBUFFER, m_sceneFbo.id());
+    glBindFramebuffer(GL_FRAMEBUFFER, m_rawSceneFbo.id());
     glViewport(0, 0, m_width, m_height);
 
-    glClearColor(0.06f, 0.07f, 0.10f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    const GLenum drawBufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawBufs);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    static constexpr float kClearScene[4] = {0.06f, 0.07f, 0.10f, 1.0f};
+    static constexpr float kClearMask[4]  = {0.0f, 0.0f, 0.0f, 0.0f};
+    glClearBufferfv(GL_COLOR, 0, kClearScene);
+    glClearBufferfv(GL_COLOR, 1, kClearMask);
 
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
@@ -990,8 +1052,10 @@ inline void SubwayRenderer::runLitPass() {
             detail::setFloat(m_litShader, "uShininess", mat.def.shininess);
             detail::setFloat(m_litShader, "uMaterialAlpha", mat.def.alpha);
 
-            const bool canPaint = sm.paintable && sm.paintSlot >= 0;
+            const bool canPaint = sm.paintable && sm.paintSlot >= 0 && !sm.foregroundProp;
             detail::setInt(m_litShader, "uPaintable", canPaint ? 1 : 0);
+            detail::setInt(m_litShader, "uForegroundProp", sm.foregroundProp ? 1 : 0);
+            detail::setInt(m_litShader, "uPropId", std::max(0, sm.paintSlot));
             if (canPaint) {
                 detail::setVec4(m_litShader, "uAtlasRect", m_paintAtlas.tileRect(sm.paintSlot));
             }
@@ -1003,15 +1067,39 @@ inline void SubwayRenderer::runLitPass() {
     // Opaque pass (zero overdraw against Z-prepass)
     drawMeshPass(m_subwayGpu, false);
 
-    // Translucent pass (e.g., glass windows)
+    // Translucent pass (preserve prop outline mask from opaque foreground props)
+    glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     drawMeshPass(m_subwayGpu, true);
 
     glDisable(GL_BLEND);
+    glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     glDepthMask(GL_TRUE);
     glBindVertexArray(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+inline void SubwayRenderer::runOutlinePass() {
+    glBindFramebuffer(GL_FRAMEBUFFER, m_sceneFbo.id());
+    glViewport(0, 0, m_width, m_height);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+
+    m_outlineShader.use();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_rawSceneColorTex.id());
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, m_propMaskTex.id());
+
+    glBindVertexArray(m_quadVao.id());
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    ShaderProgram::unuse();
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -1026,6 +1114,7 @@ inline void SubwayRenderer::renderFrame(float timeSeconds) {
     runDepthPrepass();
     runBatchedSplatPass();
     runLitPass();
+    runOutlinePass();
 }
 
 inline void SubwayRenderer::computeInkCounts(int& outWhitePixels,
@@ -1050,7 +1139,7 @@ inline void SubwayRenderer::computeInkCounts(int& outWhitePixels,
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, m_paintAtlas.textureId());
 
-    auto drawScoreMesh = [&](const SceneMeshGPU& mesh) {
+    auto drawScoreMesh = [&](const SceneMeshGPU& mesh, bool transparentPass) {
         if (!mesh.vao.valid()) {
             return;
         }
@@ -1061,7 +1150,10 @@ inline void SubwayRenderer::computeInkCounts(int& outWhitePixels,
                 continue;
             }
             const auto& mat = mesh.materials[static_cast<size_t>(sm.materialIndex)];
-            if (mat.usesTransparency) {
+            if (mat.usesTransparency != transparentPass) {
+                continue;
+            }
+            if (transparentPass && (!sm.paintable || sm.paintSlot < 0)) {
                 continue;
             }
             detail::setMat4(m_scoreShader, "uModel", m_animator.subMeshModelMatrix(i));
@@ -1079,7 +1171,8 @@ inline void SubwayRenderer::computeInkCounts(int& outWhitePixels,
         }
     };
 
-    drawScoreMesh(m_subwayGpu);
+    drawScoreMesh(m_subwayGpu, false);
+    drawScoreMesh(m_subwayGpu, true);
 
     glBindVertexArray(0);
 

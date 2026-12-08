@@ -49,6 +49,7 @@ public:
 
     bool set_object_visible(const godot::String& object_name, bool visible);
     bool set_object_paintable(const godot::String& object_name, bool paintable);
+    bool set_object_foreground_prop(const godot::String& object_name, bool enabled);
     godot::PackedStringArray get_object_names() const;
 
     void set_camera(const godot::Vector3& pos, const godot::Vector3& target, double fov_deg);
@@ -288,6 +289,13 @@ inline bool GLRenderBridge::set_object_paintable(const godot::String& object_nam
     return m_renderer->setObjectPaintable(detail::to_std_string(object_name), paintable);
 }
 
+inline bool GLRenderBridge::set_object_foreground_prop(const godot::String& object_name, bool enabled) {
+    if (!m_initialized || !m_renderer) {
+        return false;
+    }
+    return m_renderer->setObjectForegroundProp(detail::to_std_string(object_name), enabled);
+}
+
 inline godot::PackedStringArray GLRenderBridge::get_object_names() const {
     godot::PackedStringArray out;
     if (!m_initialized || !m_renderer) {
@@ -508,6 +516,7 @@ inline void GLRenderBridge::_bind_methods() {
 
     ClassDB::bind_method(D_METHOD("set_object_visible", "object_name", "visible"), &GLRenderBridge::set_object_visible);
     ClassDB::bind_method(D_METHOD("set_object_paintable", "object_name", "paintable"), &GLRenderBridge::set_object_paintable);
+    ClassDB::bind_method(D_METHOD("set_object_foreground_prop", "object_name", "enabled"), &GLRenderBridge::set_object_foreground_prop);
     ClassDB::bind_method(D_METHOD("get_object_names"), &GLRenderBridge::get_object_names);
 
     ClassDB::bind_method(D_METHOD("set_camera", "pos", "target", "fov_deg"), &GLRenderBridge::set_camera);

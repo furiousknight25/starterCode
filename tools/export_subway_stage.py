@@ -55,11 +55,45 @@ def blender_to_gl_dir(vec):
     return [0.0, -1.0, 0.0]
 
 
+def is_object_in_collection_tree(obj, root_collection):
+    """Returns True if obj belongs to root_collection or any of its descendants."""
+    if root_collection is None:
+        return False
+    target_names = {root_collection.name}
+    stack = list(root_collection.children)
+    while stack:
+        c = stack.pop()
+        target_names.add(c.name)
+        stack.extend(c.children)
+    return any(col.name in target_names for col in obj.users_collection)
+
+
+def iter_collection_objects_recursive(root_collection):
+    """Yields unique objects inside root_collection and its descendants."""
+    seen = set()
+    stack = [root_collection]
+    while stack:
+        col = stack.pop(0)
+        if col.hide_render:
+            continue
+        for obj in col.objects:
+            if obj.name not in seen:
+                seen.add(obj.name)
+                yield obj
+        for child in col.children:
+            stack.append(child)
+
+
 def is_object_visible(obj):
-    """Returns True when object is enabled in both Blender viewport and render."""
+    """Returns True when object is enabled for export (excludes template 'props' root kit)."""
     if obj.hide_get() or obj.hide_viewport or obj.hide_render:
         return False
+    levels_root = bpy.data.collections.get("LEVELS")
+    if is_object_in_collection_tree(obj, levels_root):
+        return False  # Level prop visibility is managed explicitly per level collection.
     for col in obj.users_collection:
+        if col.name.lower() == "props":
+            return False
         if col.hide_viewport or col.hide_render:
             return False
     return True
@@ -101,21 +135,63 @@ def export_textures(out_dir):
     return exported
 
 
-def export_geometry(out_dir):
-    """Selects visible mesh objects in REST pose and writes subway.obj + subway.mtl."""
+def _iter_layer_collections(lc):
+    yield lc
+    for child in lc.children:
+        yield from _iter_layer_collections(child)
+
+
+def export_geometry(out_dir, level_mesh_objects=None):
+    """Selects visible stage meshes + active LEVELS prop meshes in REST pose and writes subway.obj + subway.mtl."""
     armatures = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     saved_pose_positions = {}
+    saved_col_flags = []
+    saved_lc_flags = []
+    saved_obj_flags = []
     try:
         for arm in armatures:
             saved_pose_positions[arm.name] = arm.data.pose_position
             arm.data.pose_position = "REST"
+
+        # Temporarily unlock collection/layer selection & level collection visibility so wm.obj_export selects every target mesh.
+        for col in bpy.data.collections:
+            saved_col_flags.append((col, col.hide_viewport, col.hide_select))
+            if col.hide_select:
+                col.hide_select = False
+            if col.name.lower() == "levels" or any(col in grp.children[:] for grp in [bpy.data.collections.get("LEVELS")] if grp):
+                if col.hide_viewport:
+                    col.hide_viewport = False
+
+        for lc in _iter_layer_collections(bpy.context.view_layer.layer_collection):
+            saved_lc_flags.append((lc, lc.exclude, lc.hide_viewport))
+            if lc.collection.name.lower() != "props" and not lc.collection.hide_render:
+                lc.exclude = False
+                lc.hide_viewport = False
+
+        target_objs = []
+        exported_names = set()
+        for obj in bpy.data.objects:
+            if obj.type == "MESH" and is_object_visible(obj):
+                target_objs.append(obj)
+                exported_names.add(obj.name)
+        for obj in (level_mesh_objects or []):
+            if obj.type == "MESH" and not obj.hide_render and obj.name not in exported_names:
+                target_objs.append(obj)
+                exported_names.add(obj.name)
+
+        for obj in target_objs:
+            saved_obj_flags.append((obj, obj.hide_viewport, obj.hide_get(), obj.hide_select))
+            obj.hide_viewport = False
+            obj.hide_set(False)
+            obj.hide_select = False
+
         bpy.context.view_layer.update()
 
         bpy.ops.object.select_all(action="DESELECT")
         mesh_count = 0
-        for obj in bpy.data.objects:
-            if obj.type == "MESH" and is_object_visible(obj):
-                obj.select_set(True)
+        for obj in target_objs:
+            obj.select_set(True)
+            if obj.select_get():
                 mesh_count += 1
 
         obj_path = os.path.join(out_dir, "subway.obj")
@@ -133,6 +209,16 @@ def export_geometry(out_dir):
         )
         return mesh_count, obj_path
     finally:
+        for obj, prev_vp, prev_get, prev_sel in reversed(saved_obj_flags):
+            obj.hide_viewport = prev_vp
+            obj.hide_set(prev_get)
+            obj.hide_select = prev_sel
+        for lc, prev_ex, prev_vp in reversed(saved_lc_flags):
+            lc.exclude = prev_ex
+            lc.hide_viewport = prev_vp
+        for col, prev_vp, prev_sel in reversed(saved_col_flags):
+            col.hide_viewport = prev_vp
+            col.hide_select = prev_sel
         for arm in armatures:
             if arm.name in saved_pose_positions:
                 arm.data.pose_position = saved_pose_positions[arm.name]
@@ -389,13 +475,239 @@ def extract_rig_and_actions():
         bpy.context.view_layer.update()
 
 
+def _build_screen_projector(arena_size=1080.0):
+    """Builds a 3D Blender world -> 2D top-left arena pixel projector matching SubwayRenderer."""
+    cam_obj = bpy.context.scene.camera
+    if cam_obj and cam_obj.type == "CAMERA":
+        cam_pos = mathutils.Vector(blender_to_gl_vec(cam_obj.matrix_world.translation))
+        fwd_blend = cam_obj.matrix_world.to_3x3() @ mathutils.Vector((0.0, 0.0, -1.0))
+        fwd = mathutils.Vector(blender_to_gl_dir(fwd_blend))
+        cam_data = cam_obj.data
+        is_ortho = cam_data.type == "ORTHO"
+        half_h = float(cam_data.ortho_scale) * 0.5 if is_ortho else 9.35
+        fov_y_rad = float(cam_data.angle_y)
+    else:
+        cam_pos = mathutils.Vector((7.35889, 5.62831, 5.24579))
+        fwd = mathutils.Vector((-1.0, 0.0, 0.0))
+        is_ortho = True
+        half_h = 9.35
+        fov_y_rad = math.radians(61.045)
+
+    world_up = mathutils.Vector((0.0, 1.0, 0.0))
+    right = fwd.cross(world_up).normalized()
+    cam_up = right.cross(fwd).normalized()
+    tan_half = math.tan(fov_y_rad * 0.5)
+
+    def project_pt(v_blend):
+        p_gl = mathutils.Vector(blender_to_gl_vec(v_blend))
+        d = p_gl - cam_pos
+        dx = d.dot(right)
+        dy = d.dot(cam_up)
+        if is_ortho:
+            ndc_x = dx / half_h
+            ndc_y = dy / half_h
+        else:
+            depth = max(0.05, d.dot(fwd))
+            ndc_x = dx / (depth * tan_half)
+            ndc_y = dy / (depth * tan_half)
+        px = (ndc_x * 0.5 + 0.5) * arena_size
+        py = (1.0 - (ndc_y * 0.5 + 0.5)) * arena_size
+        return (px, py)
+
+    return project_pt
+
+
+def _convex_hull_2d(points):
+    """Computes the 2D convex hull via Andrew's monotone chain."""
+    pts = sorted({(round(p[0], 4), round(p[1], 4)) for p in points})
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0.0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0.0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _compute_min_area_obb_2d(points):
+    """Finds tightest oriented 2D rectangle (cx, cy, w, h, rot_rad, aabb) around projected points."""
+    if not points:
+        return None
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    aabb = [min(xs), min(ys), max(xs), max(ys)]
+
+    hull = _convex_hull_2d(points)
+    if len(hull) < 3:
+        w = max(8.0, aabb[2] - aabb[0])
+        h = max(8.0, aabb[3] - aabb[1])
+        return {
+            "center_px": [round((aabb[0] + aabb[2]) * 0.5, 2), round((aabb[1] + aabb[3]) * 0.5, 2)],
+            "size_px": [round(w, 2), round(h, 2)],
+            "rotation_rad": 0.0,
+            "aabb_px": [round(v, 2) for v in aabb],
+        }
+
+    best_area = float("inf")
+    best = None
+    n = len(hull)
+    for i in range(n):
+        p0 = hull[i]
+        p1 = hull[(i + 1) % n]
+        ex = p1[0] - p0[0]
+        ey = p1[1] - p0[1]
+        elen = math.hypot(ex, ey)
+        if elen < 1e-6:
+            continue
+        ux, uy = ex / elen, ey / elen
+        vx, vy = -uy, ux
+
+        min_u = min(p[0] * ux + p[1] * uy for p in hull)
+        max_u = max(p[0] * ux + p[1] * uy for p in hull)
+        min_v = min(p[0] * vx + p[1] * vy for p in hull)
+        max_v = max(p[0] * vx + p[1] * vy for p in hull)
+        w = max_u - min_u
+        h = max_v - min_v
+        area = w * h
+        if area < best_area:
+            best_area = area
+            best = (ux, uy, vx, vy, min_u, max_u, min_v, max_v, w, h)
+
+    ux, uy, vx, vy, min_u, max_u, min_v, max_v, w, h = best
+    cu = 0.5 * (min_u + max_u)
+    cv = 0.5 * (min_v + max_v)
+    cx = cu * ux + cv * vx
+    cy = cu * uy + cv * vy
+    angle = math.atan2(uy, ux)
+
+    # Fold rotation into [-pi/4, pi/4] by swapping width/height in 90-degree increments.
+    while angle > math.pi * 0.25:
+        angle -= math.pi * 0.5
+        w, h = h, w
+    while angle < -math.pi * 0.25:
+        angle += math.pi * 0.5
+        w, h = h, w
+    if abs(angle) < 0.004:
+        angle = 0.0
+
+    return {
+        "center_px": [round(cx, 2), round(cy, 2)],
+        "size_px": [round(max(8.0, w), 2), round(max(8.0, h), 2)],
+        "rotation_rad": round(angle, 5),
+        "aabb_px": [round(v, 2) for v in aabb],
+    }
+
+
+def _slugify_level_id(name):
+    out = []
+    for ch in name.strip().lower():
+        if ch.isalnum():
+            out.append(ch)
+        elif not out or out[-1] != "_":
+            out.append("_")
+    return "".join(out).strip("_") or "level"
+
+
+def extract_levels(arena_size=1080.0):
+    """Collects LEVELS sub-collections, object lists, and projected 2D prop colliders."""
+    levels_root = bpy.data.collections.get("LEVELS")
+    if levels_root is None:
+        return {
+            "schema_version": 1,
+            "arena_size": [int(arena_size), int(arena_size)],
+            "all_level_objects": [],
+            "excluded_objects": [],
+            "levels": [],
+        }, []
+
+    project_pt = _build_screen_projector(arena_size)
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+
+    excluded_objects = []
+    props_col = bpy.data.collections.get("props")
+    if props_col is not None:
+        for obj in iter_collection_objects_recursive(props_col):
+            if obj.type == "MESH" and not is_object_in_collection_tree(obj, levels_root):
+                excluded_objects.append(obj.name.replace(" ", "_"))
+
+    all_level_mesh_objs = []
+    all_level_obj_names = []
+    seen_obj_names = set()
+    levels = []
+
+    child_cols = sorted(levels_root.children, key=lambda c: c.name)
+    for col in child_cols:
+        if col.hide_render:
+            continue
+        lvl_obj_names = []
+        colliders = []
+        for obj in iter_collection_objects_recursive(col):
+            if obj.type != "MESH" or obj.hide_render:
+                continue
+            obj_gl_name = obj.name.replace(" ", "_")
+            lvl_obj_names.append(obj_gl_name)
+            if obj_gl_name not in seen_obj_names:
+                seen_obj_names.add(obj_gl_name)
+                all_level_obj_names.append(obj_gl_name)
+                all_level_mesh_objs.append(obj)
+
+            eval_obj = obj.evaluated_get(depsgraph)
+            mesh_data = eval_obj.to_mesh()
+            try:
+                world_mat = eval_obj.matrix_world
+                pts_2d = [project_pt(world_mat @ v.co) for v in mesh_data.vertices]
+            finally:
+                eval_obj.to_mesh_clear()
+
+            obb = _compute_min_area_obb_2d(pts_2d)
+            if obb is None:
+                continue
+            aabb = obb["aabb_px"]
+            if aabb[2] < -120.0 or aabb[0] > arena_size + 120.0 or aabb[3] < -120.0 or aabb[1] > arena_size + 120.0:
+                continue
+            colliders.append({
+                "object": obj_gl_name,
+                "center_px": obb["center_px"],
+                "size_px": obb["size_px"],
+                "rotation_rad": obb["rotation_rad"],
+                "aabb_px": aabb,
+            })
+
+        levels.append({
+            "id": _slugify_level_id(col.name),
+            "name": col.name,
+            "objects": lvl_obj_names,
+            "colliders": colliders,
+        })
+
+    payload = {
+        "schema_version": 1,
+        "arena_size": [int(arena_size), int(arena_size)],
+        "all_level_objects": all_level_obj_names,
+        "excluded_objects": sorted(set(excluded_objects)),
+        "levels": levels,
+    }
+    return payload, all_level_mesh_objs
+
+
 def main():
     args = parse_args(sys.argv)
     out_dir = os.path.abspath(args.out_dir)
     os.makedirs(out_dir, exist_ok=True)
 
+    levels_payload, level_mesh_objs = extract_levels(1080.0)
     tex_count = export_textures(out_dir)
-    mesh_count, obj_path = export_geometry(out_dir)
+    mesh_count, obj_path = export_geometry(out_dir, level_mesh_objs)
 
     lights_payload = {
         "schema_version": 1,
@@ -415,10 +727,16 @@ def main():
         json.dump(rig_payload, f, indent=2)
         f.write("\n")
 
+    levels_path = os.path.join(out_dir, "subway_levels.json")
+    with open(levels_path, "w", encoding="utf-8") as f:
+        json.dump(levels_payload, f, indent=2)
+        f.write("\n")
+
     print(
         f"[export_subway_stage] Exported {mesh_count} meshes -> {obj_path}, "
         f"{tex_count} textures, {len(lights_payload['lights'])} lights -> {lights_path}, "
-        f"{len(rig_payload['bones'])} bones / {len(rig_payload['clips'])} clips -> {rig_path}"
+        f"{len(rig_payload['bones'])} bones / {len(rig_payload['clips'])} clips -> {rig_path}, "
+        f"{len(levels_payload['levels'])} levels ({len(levels_payload['all_level_objects'])} props) -> {levels_path}"
     )
 
 

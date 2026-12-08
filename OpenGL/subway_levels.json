@@ -1,0 +1,888 @@
+{
+  "schema_version": 1,
+  "arena_size": [
+    1080,
+    1080
+  ],
+  "all_level_objects": [
+    "Plane.012",
+    "Cylinder.007",
+    "Cube.015",
+    "Cylinder.010",
+    "Plane.013",
+    "Plane.038",
+    "Cube.016",
+    "Plane.039",
+    "Plane.040",
+    "Cylinder.011",
+    "Cube.017",
+    "Cube.019",
+    "Cube.020",
+    "Plane.041",
+    "Cube.023",
+    "Plane.042",
+    "Plane.043",
+    "Cylinder.012",
+    "Cube.024",
+    "Cube.025",
+    "Cube.026",
+    "Cube.027",
+    "Cube.056",
+    "Cube.057",
+    "Cube.058",
+    "Cube.059",
+    "Cube.060",
+    "Cube.061",
+    "Cube.062",
+    "Cube.063",
+    "Cylinder.013",
+    "Cylinder.014",
+    "Plane.044",
+    "Cylinder.015",
+    "Cube.064",
+    "Plane.045",
+    "Cylinder.016",
+    "Cube.065",
+    "Plane.046",
+    "Cylinder.017",
+    "Cube.066",
+    "Plane.047"
+  ],
+  "excluded_objects": [
+    "Cube.055",
+    "Cylinder.006",
+    "Plane.036"
+  ],
+  "levels": [
+    {
+      "id": "levels_1",
+      "name": "LEVELS 1",
+      "objects": [
+        "Plane.012",
+        "Cylinder.007",
+        "Cube.015",
+        "Cylinder.010",
+        "Plane.013",
+        "Plane.038",
+        "Cube.016",
+        "Plane.039"
+      ],
+      "colliders": [
+        {
+          "object": "Plane.012",
+          "center_px": [
+            164.31,
+            603.4
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -34.91,
+            597.68,
+            363.52,
+            609.13
+          ]
+        },
+        {
+          "object": "Cylinder.007",
+          "center_px": [
+            888.37,
+            761.57
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            656.84,
+            741.78,
+            1119.91,
+            781.35
+          ]
+        },
+        {
+          "object": "Cube.015",
+          "center_px": [
+            57.25,
+            1001.91
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -0.51,
+            944.16,
+            115.0,
+            1059.67
+          ]
+        },
+        {
+          "object": "Cylinder.010",
+          "center_px": [
+            428.02,
+            761.23
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            196.48,
+            741.45,
+            659.56,
+            781.01
+          ]
+        },
+        {
+          "object": "Plane.013",
+          "center_px": [
+            844.04,
+            408.19
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            644.82,
+            402.47,
+            1043.26,
+            413.92
+          ]
+        },
+        {
+          "object": "Plane.038",
+          "center_px": [
+            175.54,
+            293.03
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -23.67,
+            287.31,
+            374.76,
+            298.76
+          ]
+        },
+        {
+          "object": "Cube.016",
+          "center_px": [
+            604.97,
+            684.52
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            547.21,
+            626.76,
+            662.72,
+            742.27
+          ]
+        },
+        {
+          "object": "Plane.039",
+          "center_px": [
+            919.88,
+            132.93
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            720.66,
+            127.2,
+            1119.09,
+            138.65
+          ]
+        }
+      ]
+    },
+    {
+      "id": "levels_1_001",
+      "name": "LEVELS 1.001",
+      "objects": [
+        "Plane.040",
+        "Cylinder.011",
+        "Cube.017",
+        "Cube.019",
+        "Cube.020",
+        "Plane.041",
+        "Cube.023",
+        "Plane.042"
+      ],
+      "colliders": [
+        {
+          "object": "Plane.040",
+          "center_px": [
+            79.51,
+            534.77
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.23669,
+          "aabb_px": [
+            -115.49,
+            482.49,
+            274.51,
+            587.05
+          ]
+        },
+        {
+          "object": "Cylinder.011",
+          "center_px": [
+            516.21,
+            779.82
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            284.67,
+            760.04,
+            747.75,
+            799.6
+          ]
+        },
+        {
+          "object": "Cube.017",
+          "center_px": [
+            65.44,
+            1006.6
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            7.68,
+            948.84,
+            123.19,
+            1064.35
+          ]
+        },
+        {
+          "object": "Cube.019",
+          "center_px": [
+            517.92,
+            1006.6
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            460.17,
+            948.84,
+            575.67,
+            1064.35
+          ]
+        },
+        {
+          "object": "Cube.020",
+          "center_px": [
+            1000.72,
+            1006.6
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            942.97,
+            948.84,
+            1058.48,
+            1064.35
+          ]
+        },
+        {
+          "object": "Plane.041",
+          "center_px": [
+            979.56,
+            534.67
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": -0.37619,
+          "aabb_px": [
+            792.17,
+            456.16,
+            1166.94,
+            613.19
+          ]
+        },
+        {
+          "object": "Cube.023",
+          "center_px": [
+            514.55,
+            703.24
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            456.79,
+            645.49,
+            572.3,
+            761.0
+          ]
+        },
+        {
+          "object": "Plane.042",
+          "center_px": [
+            533.09,
+            281.78
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": -0.00753,
+          "aabb_px": [
+            333.84,
+            274.56,
+            732.34,
+            289.01
+          ]
+        }
+      ]
+    },
+    {
+      "id": "levels_1_002",
+      "name": "LEVELS 1.002",
+      "objects": [
+        "Plane.043",
+        "Cylinder.012",
+        "Cube.024",
+        "Cube.025",
+        "Cube.026",
+        "Cube.027",
+        "Cube.056",
+        "Cube.057",
+        "Cube.058",
+        "Cube.059",
+        "Cube.060",
+        "Cube.061",
+        "Cube.062",
+        "Cube.063",
+        "Cylinder.013",
+        "Cylinder.014"
+      ],
+      "colliders": [
+        {
+          "object": "Plane.043",
+          "center_px": [
+            190.99,
+            610.43
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -8.22,
+            604.7,
+            390.21,
+            616.15
+          ]
+        },
+        {
+          "object": "Cylinder.012",
+          "center_px": [
+            680.48,
+            859.17
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            448.94,
+            839.39,
+            912.01,
+            878.95
+          ]
+        },
+        {
+          "object": "Cube.024",
+          "center_px": [
+            50.91,
+            1022.46
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -6.85,
+            964.71,
+            108.66,
+            1080.21
+          ]
+        },
+        {
+          "object": "Cube.025",
+          "center_px": [
+            162.25,
+            1022.46
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            104.5,
+            964.71,
+            220.01,
+            1080.21
+          ]
+        },
+        {
+          "object": "Cube.026",
+          "center_px": [
+            276.03,
+            1025.71
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            218.28,
+            967.96,
+            333.79,
+            1083.47
+          ]
+        },
+        {
+          "object": "Cube.027",
+          "center_px": [
+            48.99,
+            909.85
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -8.77,
+            852.09,
+            106.74,
+            967.6
+          ]
+        },
+        {
+          "object": "Cube.056",
+          "center_px": [
+            161.34,
+            912.19
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            103.59,
+            854.43,
+            219.1,
+            969.94
+          ]
+        },
+        {
+          "object": "Cube.057",
+          "center_px": [
+            54.84,
+            798.67
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -2.91,
+            740.91,
+            112.59,
+            856.42
+          ]
+        },
+        {
+          "object": "Cube.058",
+          "center_px": [
+            45.29,
+            546.37
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -12.46,
+            488.61,
+            103.04,
+            604.12
+          ]
+        },
+        {
+          "object": "Cube.059",
+          "center_px": [
+            156.63,
+            546.37
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            98.88,
+            488.61,
+            214.39,
+            604.12
+          ]
+        },
+        {
+          "object": "Cube.060",
+          "center_px": [
+            270.42,
+            546.53
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            212.66,
+            488.77,
+            328.17,
+            604.28
+          ]
+        },
+        {
+          "object": "Cube.061",
+          "center_px": [
+            43.37,
+            433.75
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -14.38,
+            376.0,
+            101.13,
+            491.51
+          ]
+        },
+        {
+          "object": "Cube.062",
+          "center_px": [
+            155.72,
+            436.09
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            97.97,
+            378.34,
+            213.48,
+            493.85
+          ]
+        },
+        {
+          "object": "Cube.063",
+          "center_px": [
+            49.22,
+            322.57
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -8.53,
+            264.82,
+            106.98,
+            380.33
+          ]
+        },
+        {
+          "object": "Cylinder.013",
+          "center_px": [
+            911.53,
+            601.73
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            680.0,
+            581.95,
+            1143.07,
+            621.51
+          ]
+        },
+        {
+          "object": "Cylinder.014",
+          "center_px": [
+            905.47,
+            300.4
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            673.93,
+            280.62,
+            1137.01,
+            320.18
+          ]
+        }
+      ]
+    },
+    {
+      "id": "levels_1_003",
+      "name": "LEVELS 1.003",
+      "objects": [
+        "Plane.044",
+        "Cylinder.015",
+        "Cube.064",
+        "Plane.045",
+        "Cylinder.016",
+        "Cube.065",
+        "Plane.046",
+        "Cylinder.017",
+        "Cube.066",
+        "Plane.047"
+      ],
+      "colliders": [
+        {
+          "object": "Plane.044",
+          "center_px": [
+            214.87,
+            594.98
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            15.65,
+            589.25,
+            414.08,
+            600.7
+          ]
+        },
+        {
+          "object": "Cylinder.015",
+          "center_px": [
+            429.13,
+            904.82
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            197.59,
+            885.03,
+            660.67,
+            924.6
+          ]
+        },
+        {
+          "object": "Cube.064",
+          "center_px": [
+            48.86,
+            1001.1
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -8.9,
+            943.35,
+            106.61,
+            1058.86
+          ]
+        },
+        {
+          "object": "Plane.045",
+          "center_px": [
+            636.19,
+            424.76
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            436.97,
+            419.04,
+            835.4,
+            430.49
+          ]
+        },
+        {
+          "object": "Cylinder.016",
+          "center_px": [
+            850.46,
+            734.6
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            618.92,
+            714.82,
+            1081.99,
+            754.38
+          ]
+        },
+        {
+          "object": "Cube.065",
+          "center_px": [
+            562.83,
+            831.7
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            505.08,
+            773.95,
+            620.59,
+            889.45
+          ]
+        },
+        {
+          "object": "Plane.046",
+          "center_px": [
+            1008.64,
+            251.18
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            809.42,
+            245.45,
+            1207.85,
+            256.9
+          ]
+        },
+        {
+          "object": "Cylinder.017",
+          "center_px": [
+            1222.9,
+            561.02
+          ],
+          "size_px": [
+            463.08,
+            39.56
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            991.37,
+            541.24,
+            1454.44,
+            580.8
+          ]
+        },
+        {
+          "object": "Cube.066",
+          "center_px": [
+            935.28,
+            658.12
+          ],
+          "size_px": [
+            115.51,
+            115.51
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            877.53,
+            600.36,
+            993.04,
+            715.87
+          ]
+        },
+        {
+          "object": "Plane.047",
+          "center_px": [
+            150.82,
+            134.89
+          ],
+          "size_px": [
+            398.43,
+            11.45
+          ],
+          "rotation_rad": 0.0,
+          "aabb_px": [
+            -48.39,
+            129.17,
+            350.04,
+            140.62
+          ]
+        }
+      ]
+    }
+  ]
+}

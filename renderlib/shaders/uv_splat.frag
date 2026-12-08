@@ -41,17 +41,24 @@ void main() {
         discard;
     }
 
+    const vec4 kP1Paint = vec4(0.9333333, 0.6, 0.0, 1.0); // #EE9900, owner alpha = 1.0
+    const vec4 kP2Paint = vec4(0.0, 0.5764706, 0.5176471, 128.0 / 255.0); // #009384, owner alpha ~0.5
+
     if (uUseSeedTex == 1) {
         vec4 seed = texture(uSeedTex, vec2(screenUV.x, 1.0 - screenUV.y));
         if (seed.a < 0.5) {
             discard;
         }
-        if (seed.r > 0.85 && seed.g > 0.85 && seed.b > 0.85) {
-            out_PaintColor = vec4(1.0, 1.0, 1.0, 1.0);
+        bool isP1White = (seed.r > 0.85 && seed.g > 0.85 && seed.b > 0.85);
+        bool isP1Orange = (seed.r > 0.7 && seed.g > 0.35 && seed.b < 0.25);
+        if (isP1White || isP1Orange) {
+            out_PaintColor = kP1Paint;
             return;
         }
-        if (seed.r < 0.15 && seed.g < 0.15 && seed.b < 0.15) {
-            out_PaintColor = vec4(0.03, 0.03, 0.04, 128.0 / 255.0);
+        bool isP2Black = (seed.r < 0.15 && seed.g < 0.15 && seed.b < 0.15);
+        bool isP2Teal = (seed.r < 0.25 && seed.g > 0.4 && seed.b > 0.35);
+        if (isP2Black || isP2Teal) {
+            out_PaintColor = kP2Paint;
             return;
         }
         discard;
@@ -59,7 +66,7 @@ void main() {
 
     vec2 screenPx = vec2(screenUV.x * uViewport.x, (1.0 - screenUV.y) * uViewport.y);
     bool hit = false;
-    bool hitWhite = true;
+    bool hitP1 = true;
 
     int count = clamp(uSplatCount, 0, 64);
     for (int i = 0; i < count; ++i) {
@@ -67,7 +74,7 @@ void main() {
         float d = distance(screenPx, s.xy);
         if (d <= s.z) {
             hit = true;
-            hitWhite = (s.w > 0.0);
+            hitP1 = (s.w > 0.0);
         }
     }
 
@@ -75,9 +82,5 @@ void main() {
         discard;
     }
 
-    if (hitWhite) {
-        out_PaintColor = vec4(1.0, 1.0, 1.0, 1.0);
-    } else {
-        out_PaintColor = vec4(0.03, 0.03, 0.04, 128.0 / 255.0);
-    }
+    out_PaintColor = hitP1 ? kP1Paint : kP2Paint;
 }
