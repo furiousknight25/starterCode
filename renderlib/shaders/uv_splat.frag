@@ -12,8 +12,6 @@ layout(std140) uniform FrameUBO {
     mat4 uProj;
     vec4 uEyePosWorld;
     vec4 uViewport;
-    float uTime;
-    vec3 _pad0;
 };
 
 layout(std140) uniform SplatBatchUBO {

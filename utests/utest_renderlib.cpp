@@ -88,7 +88,7 @@ TEST_CASE("SubwayRenderer renders Blinn-Phong scene and splats UV paint into Pai
     REQUIRE(renderer.init(256, 256, shaderDir.string(), err));
     REQUIRE(renderer.loadSubwayScene(subwayPath.string(), err));
 
-    renderer.renderFrame(0.0f);
+    renderer.renderFrame();
     std::vector<uint8_t> beforeRgba;
     renderer.readColorPixelsTopDown(beforeRgba);
     REQUIRE(beforeRgba.size() == 256u * 256u * 4u);
@@ -96,7 +96,7 @@ TEST_CASE("SubwayRenderer renders Blinn-Phong scene and splats UV paint into Pai
     // Splat Amber and Teal ink onto visible subway geometry.
     renderer.splatInk(glm::vec2(96.0f, 128.0f), 32.0f, true);
     renderer.splatInk(glm::vec2(165.0f, 128.0f), 32.0f, false);
-    renderer.renderFrame(0.1f);
+    renderer.renderFrame();
 
     std::vector<uint8_t> afterRgba;
     renderer.readColorPixelsTopDown(afterRgba);
@@ -111,7 +111,7 @@ TEST_CASE("SubwayRenderer renders Blinn-Phong scene and splats UV paint into Pai
     REQUIRE(changedPixels > 100);
 
     renderer.resetInk();
-    renderer.renderFrame(0.2f);
+    renderer.renderFrame();
     std::vector<uint8_t> resetRgba;
     renderer.readColorPixelsTopDown(resetRgba);
     REQUIRE(resetRgba == beforeRgba);

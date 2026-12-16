@@ -100,7 +100,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     std::cout << "[subwayDebug] Loaded " << subwayPath
-              << " (" << renderer.getObjectNames().size() << " objects)" << std::endl;
+              << " (" << renderer.subMeshCount() << " submeshes)" << std::endl;
 
     const glm::vec3 kDefaultCamPos(7.36f, 5.63f, 5.25f);
     const glm::vec3 kDefaultCamTarget(-8.50f, 5.63f, 5.25f);
@@ -116,10 +116,10 @@ int main(int argc, char* argv[]) {
     renderer.setCamera(camPos, camTarget, kDefaultFov);
 
     if (offscreenMode) {
-        renderer.renderFrame(0.0f);
+        renderer.renderFrame();
         renderer.splatInk(glm::vec2(renderSize * 0.38f, renderSize * 0.52f), 65.0f, true);
         renderer.splatInk(glm::vec2(renderSize * 0.62f, renderSize * 0.52f), 65.0f, false);
-        renderer.renderFrame(0.1f);
+        renderer.renderFrame();
 
         std::vector<uint8_t> frameRgba;
         renderer.readColorPixelsTopDown(frameRgba);
@@ -236,7 +236,7 @@ int main(int argc, char* argv[]) {
             renderer.splatInk(splatPos, brushRadius, false);
         }
 
-        renderer.renderFrame(static_cast<float>(now));
+        renderer.renderFrame();
 
         int fbW = 1, fbH = 1;
         glfwGetFramebufferSize(win, &fbW, &fbH);

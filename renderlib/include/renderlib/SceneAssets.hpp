@@ -41,7 +41,6 @@ struct SubMeshDef {
     int vertexCount = 0;
     int materialIndex = 0;
     int paintSlot = -1;
-    bool visible = true;
     bool paintable = true;
 };
 

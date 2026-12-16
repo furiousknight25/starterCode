@@ -47,7 +47,6 @@ public:
     SubwayRenderer& operator=(const SubwayRenderer&) = delete;
 
     [[nodiscard]] bool init(int width, int height, const std::string& shaderDir, std::string& outError);
-    [[nodiscard]] bool resize(int width, int height, std::string& outError);
 
     /// Loads the subway .obj/.mtl scene and assigns each object a PaintAtlas tile slot.
     [[nodiscard]] bool loadSubwayScene(const std::string& objPath, std::string& outError);
@@ -55,9 +54,7 @@ public:
     void setCamera(const glm::vec3& pos, const glm::vec3& target, float fovDeg);
     void setLight(const glm::vec3& pos, const glm::vec3& color, const glm::vec3& ambient);
 
-    bool setObjectVisible(const std::string& objectName, bool visible);
-    bool setObjectPaintable(const std::string& objectName, bool paintable);
-    std::vector<std::string> getObjectNames() const;
+    int subMeshCount() const { return static_cast<int>(m_subwayGpu.subMeshes.size()); }
 
     /// Queues an ink splat (screen pixels: x right, y down from top-left) for the next renderFrame().
     void splatInk(const glm::vec2& screenPosTopLeft, float radiusPx, bool isTeamA);
@@ -70,7 +67,7 @@ public:
     DebugViewMode debugViewMode() const { return m_debugViewMode; }
 
     /// Runs Pass 1 (Z-Prepass) -> Pass 2 (Batched UV Splat) -> Pass 3 (Single-Light Blinn-Phong).
-    void renderFrame(float timeSeconds = 0.0f);
+    void renderFrame();
 
     /// Displays the active DebugViewMode texture on the default framebuffer (window).
     void blitToDefaultFramebuffer(int windowWidth, int windowHeight);
@@ -87,8 +84,6 @@ private:
         glm::mat4 proj{1.0f};
         glm::vec4 eyePosWorld{0.0f, 0.0f, 1.0f, 1.0f};
         glm::vec4 viewport{1080.0f, 1080.0f, 1.0f / 1080.0f, 1.0f / 1080.0f};
-        float time = 0.0f;
-        float _pad[3] = {0.0f, 0.0f, 0.0f};
     };
 
     struct SplatBatchUBOData {
@@ -97,13 +92,13 @@ private:
         glm::vec4 splats[kMaxSplatsPerFrame];
     };
 
-    static_assert(sizeof(FrameUBOData) == 176, "FrameUBOData must match std140");
+    static_assert(sizeof(FrameUBOData) == 160, "FrameUBOData must match std140");
     static_assert(sizeof(SplatBatchUBOData) == 1040, "SplatBatchUBOData must match std140");
 
     [[nodiscard]] bool createRenderTargets(int width, int height, std::string& outError);
     [[nodiscard]] bool loadShaders(const std::string& shaderDir, std::string& outError);
     void createFullscreenQuad();
-    void updateFrameUBO(float timeSeconds);
+    void updateFrameUBO();
     void runDepthPrepass();
     void runBatchedSplatPass();
     void runLitPass();
@@ -227,6 +222,8 @@ inline bool SubwayRenderer::init(int width, int height, const std::string& shade
     createFullscreenQuad();
 
     // 7x7 = 49 slots of 256x256 px (covers paintable subway objects).
+    // 49 paintable objects, each object get 256x256 resolution?
+    //apparantly square grids are cheap to address
     if (!m_paintAtlas.init(49, 256, outError)) {
         return false;
     }
@@ -235,19 +232,6 @@ inline bool SubwayRenderer::init(int width, int height, const std::string& shade
     }
 
     return true;
-}
-
-inline bool SubwayRenderer::resize(int width, int height, std::string& outError) {
-    if (width <= 0 || height <= 0) {
-        outError = "SubwayRenderer::resize invalid dimensions";
-        return false;
-    }
-    if (width == m_width && height == m_height) {
-        return true;
-    }
-    m_width = width;
-    m_height = height;
-    return createRenderTargets(width, height, outError);
 }
 
 inline bool SubwayRenderer::loadShaders(const std::string& shaderDir, std::string& outError) {
@@ -392,38 +376,6 @@ inline void SubwayRenderer::setLight(const glm::vec3& pos, const glm::vec3& colo
     m_ambientColor = ambient;
 }
 
-inline bool SubwayRenderer::setObjectVisible(const std::string& objectName, bool visible) {
-    bool found = false;
-    for (auto& sm : m_subwayGpu.subMeshes) {
-        if (sm.objectName == objectName) {
-            sm.visible = visible;
-            found = true;
-        }
-    }
-    return found;
-}
-
-inline bool SubwayRenderer::setObjectPaintable(const std::string& objectName, bool paintable) {
-    bool found = false;
-    for (auto& sm : m_subwayGpu.subMeshes) {
-        if (sm.objectName == objectName) {
-            sm.paintable = paintable;
-            found = true;
-        }
-    }
-    return found;
-}
-
-inline std::vector<std::string> SubwayRenderer::getObjectNames() const {
-    std::vector<std::string> names;
-    for (const auto& sm : m_subwayGpu.subMeshes) {
-        if (std::find(names.begin(), names.end(), sm.objectName) == names.end()) {
-            names.push_back(sm.objectName);
-        }
-    }
-    return names;
-}
-
 inline void SubwayRenderer::splatInk(const glm::vec2& screenPosTopLeft, float radiusPx, bool isTeamA) {
     if (m_pendingSplats.size() >= static_cast<size_t>(kMaxSplatsPerFrame)) {
         return;
@@ -441,7 +393,7 @@ inline void SubwayRenderer::setTextureFilterNearest(bool nearest) {
     setMaterialsTextureFilter(m_subwayGpu, nearest);
 }
 
-inline void SubwayRenderer::updateFrameUBO(float timeSeconds) {
+inline void SubwayRenderer::updateFrameUBO() {
     const float aspect = static_cast<float>(m_width) / static_cast<float>(std::max(1, m_height));
     const glm::mat4 viewMat = glm::lookAt(m_camPos, m_camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
     const glm::mat4 projMat = glm::perspective(glm::radians(m_camFovDeg), aspect, 0.1f, 120.0f);
@@ -455,7 +407,6 @@ inline void SubwayRenderer::updateFrameUBO(float timeSeconds) {
         static_cast<float>(m_height),
         1.0f / static_cast<float>(m_width),
         1.0f / static_cast<float>(m_height));
-    frameData.time = timeSeconds;
 
     glBindBuffer(GL_UNIFORM_BUFFER, m_frameUbo.id());
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(FrameUBOData), &frameData);
@@ -486,9 +437,6 @@ inline void SubwayRenderer::runDepthPrepass() {
     if (m_subwayGpu.vao.valid()) {
         glBindVertexArray(m_subwayGpu.vao.id());
         for (const auto& sm : m_subwayGpu.subMeshes) {
-            if (!sm.visible) {
-                continue;
-            }
             const auto& mat = m_subwayGpu.materials[static_cast<size_t>(sm.materialIndex)];
             if (mat.usesTransparency) {
                 continue; // Do not let transparent glass hide walls behind it.
@@ -539,7 +487,7 @@ inline void SubwayRenderer::runBatchedSplatPass() {
     if (m_subwayGpu.vao.valid()) {
         glBindVertexArray(m_subwayGpu.vao.id());
         for (const auto& sm : m_subwayGpu.subMeshes) {
-            if (!sm.visible || !sm.paintable || sm.paintSlot < 0) {
+            if (!sm.paintable || sm.paintSlot < 0) {
                 continue;
             }
             detail::setVec4(m_splatShader, "uAtlasRect", m_paintAtlas.tileRect(sm.paintSlot));
@@ -582,9 +530,6 @@ inline void SubwayRenderer::runLitPass() {
         }
         glBindVertexArray(m_subwayGpu.vao.id());
         for (const auto& sm : m_subwayGpu.subMeshes) {
-            if (!sm.visible) {
-                continue;
-            }
             const auto& mat = m_subwayGpu.materials[static_cast<size_t>(sm.materialIndex)];
             if (mat.usesTransparency != transparentPass) {
                 continue;
@@ -619,8 +564,8 @@ inline void SubwayRenderer::runLitPass() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-inline void SubwayRenderer::renderFrame(float timeSeconds) {
-    updateFrameUBO(timeSeconds);
+inline void SubwayRenderer::renderFrame() {
+    updateFrameUBO();
     runDepthPrepass();
     runBatchedSplatPass();
     runLitPass();
