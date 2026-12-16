@@ -97,8 +97,8 @@ add_subdirectory(src)
 # Add my renderlib
 add_subdirectory(renderlib)
 
-# Godot 4 GDExtension bridge (opt-out via -DBUILD_GODOT_BRIDGE=OFF for standalone coursework builds)
-option(BUILD_GODOT_BRIDGE "Build Godot GDExtension bridge" ON)
+# Godot 4 GDExtension bridge (default OFF on simplified learning branch; full bridge is on archive/full-pipeline)
+option(BUILD_GODOT_BRIDGE "Build Godot GDExtension bridge" OFF)
 if(BUILD_GODOT_BRIDGE)
   set_target_properties(cs4212-util PROPERTIES POSITION_INDEPENDENT_CODE ON)
   add_subdirectory(godot_bridge)

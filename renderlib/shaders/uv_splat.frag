@@ -1,5 +1,10 @@
 #version 410 core
 
+// Pass 2 (UV-Space Splat) Fragment Shader:
+// Projects each PaintAtlas UV texel back to screen pixels using vClipPos,
+// checks Pass 1's depth buffer to block painting through walls,
+// and paints circular splats cleanly into the UV tile texture.
+
 layout(location = 0) out vec4 out_PaintColor;
 
 layout(std140) uniform FrameUBO {
@@ -16,16 +21,15 @@ layout(std140) uniform SplatBatchUBO {
     int _padA;
     int _padB;
     int _padC;
-    vec4 uSplats[64]; // xy = screenPx (top-left), z = radiusPx, w = owner (>0 White, <0 Black)
+    vec4 uSplats[64]; // xy = screenPx (top-left), z = radiusPx, w = team (>0 P1 Amber, <0 P2 Teal)
 };
 
 uniform sampler2D uSceneDepthTex;
-uniform sampler2D uSeedTex;
-uniform int uUseSeedTex;
 
 in vec4 vClipPos;
 
 void main() {
+    // Skip texels behind the camera or outside the current camera frustum.
     if (vClipPos.w <= 0.0001) {
         discard;
     }
@@ -34,6 +38,7 @@ void main() {
         discard;
     }
 
+    // Occlusion check: if something closer wrote to uSceneDepthTex in Pass 1, don't paint behind it.
     vec2 screenUV = ndc.xy * 0.5 + 0.5;
     float sceneDepth = texture(uSceneDepthTex, screenUV).r;
     float fragDepth = ndc.z * 0.5 + 0.5;
@@ -41,32 +46,10 @@ void main() {
         discard;
     }
 
-    const vec4 kP1Paint = vec4(0.9333333, 0.6, 0.0, 1.0); // #EE9900, owner alpha = 1.0
-    const vec4 kP2Paint = vec4(0.0, 0.5764706, 0.5176471, 128.0 / 255.0); // #009384, owner alpha ~0.5
-
-    if (uUseSeedTex == 1) {
-        vec4 seed = texture(uSeedTex, vec2(screenUV.x, 1.0 - screenUV.y));
-        if (seed.a < 0.5) {
-            discard;
-        }
-        bool isP1White = (seed.r > 0.85 && seed.g > 0.85 && seed.b > 0.85);
-        bool isP1Orange = (seed.r > 0.7 && seed.g > 0.35 && seed.b < 0.25);
-        if (isP1White || isP1Orange) {
-            out_PaintColor = kP1Paint;
-            return;
-        }
-        bool isP2Black = (seed.r < 0.15 && seed.g < 0.15 && seed.b < 0.15);
-        bool isP2Teal = (seed.r < 0.25 && seed.g > 0.4 && seed.b > 0.35);
-        if (isP2Black || isP2Teal) {
-            out_PaintColor = kP2Paint;
-            return;
-        }
-        discard;
-    }
-
+    // Convert bottom-up GL UV into top-left window pixel coordinates matching mouse input.
     vec2 screenPx = vec2(screenUV.x * uViewport.x, (1.0 - screenUV.y) * uViewport.y);
     bool hit = false;
-    bool hitP1 = true;
+    bool hitTeamA = true;
 
     int count = clamp(uSplatCount, 0, 64);
     for (int i = 0; i < count; ++i) {
@@ -74,7 +57,7 @@ void main() {
         float d = distance(screenPx, s.xy);
         if (d <= s.z) {
             hit = true;
-            hitP1 = (s.w > 0.0);
+            hitTeamA = (s.w > 0.0);
         }
     }
 
@@ -82,5 +65,7 @@ void main() {
         discard;
     }
 
-    out_PaintColor = hitP1 ? kP1Paint : kP2Paint;
+    const vec4 kTeamAPaint = vec4(0.9333333, 0.6, 0.0, 1.0);       // #EE9900
+    const vec4 kTeamBPaint = vec4(0.0, 0.5764706, 0.5176471, 1.0); // #009384
+    out_PaintColor = hitTeamA ? kTeamAPaint : kTeamBPaint;
 }
