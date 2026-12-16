@@ -357,7 +357,7 @@ inline void SubwayRenderer::createFullscreenQuad() {
 
 inline bool SubwayRenderer::loadSubwayScene(const std::string& objPath, std::string& outError) {
     SceneMeshCPU cpu;
-    if (!parseObjWithObjects(objPath, cpu, outError)) {
+    if (!parseObjScene(objPath, cpu, outError)) {
         return false;
     }
 
@@ -463,10 +463,7 @@ inline void SubwayRenderer::updateFrameUBO(float timeSeconds) {
 }
 
 inline void SubwayRenderer::drawSubMeshGeometry(const SubMeshDef& sm) const {
-    glDrawElements(GL_TRIANGLES,
-                   static_cast<GLsizei>(sm.indexCount),
-                   GL_UNSIGNED_INT,
-                   reinterpret_cast<const void*>(static_cast<uintptr_t>(sm.indexOffset) * sizeof(uint32_t)));
+    glDrawArrays(GL_TRIANGLES, sm.vertexOffset, sm.vertexCount);
 }
 
 inline void SubwayRenderer::runDepthPrepass() {
