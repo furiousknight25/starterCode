@@ -185,9 +185,13 @@ def export_geometry(out_dir, level_mesh_objects=None):
             obj.hide_set(False)
             obj.hide_select = False
 
+        if bpy.context.object is not None and bpy.context.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+
         bpy.context.view_layer.update()
 
-        bpy.ops.object.select_all(action="DESELECT")
+        for o in bpy.context.view_layer.objects:
+            o.select_set(False)
         mesh_count = 0
         for obj in target_objs:
             obj.select_set(True)
@@ -360,15 +364,68 @@ def _resolve_mesh_bone_binding(obj, armature_map):
     return None
 
 
-def _assign_object_action_slot(anim_data, action):
-    """Assigns action and compatible Blender 5 OBJECT slot if present."""
-    anim_data.action = action
+def _action_has_pose_bone_curves(action):
+    """Returns True if action animates pose.bones rather than non-rig object transforms."""
+    layers = getattr(action, "layers", None)
+    if layers is not None:
+        for layer in layers:
+            for strip in getattr(layer, "strips", []):
+                for cb in getattr(strip, "channelbags", []):
+                    for fc in getattr(cb, "fcurves", []):
+                        if "pose.bones[" in fc.data_path:
+                            return True
+        return False
+    for fc in getattr(action, "fcurves", []):
+        if "pose.bones[" in fc.data_path:
+            return True
+    return False
+
+
+def _find_armature_action_slot(arm_obj, action):
+    """Finds the Blender 5 action slot that drives arm_obj's pose bones (not an unrelated mesh slot)."""
     slots = getattr(action, "slots", None)
-    if slots and hasattr(anim_data, "action_slot"):
-        for slot in slots:
-            if getattr(slot, "target_id_type", "OBJECT") == "OBJECT":
-                anim_data.action_slot = slot
-                break
+    if not slots:
+        return None
+    layers = getattr(action, "layers", None)
+    pose_slots = []
+    if layers is not None:
+        for layer in layers:
+            for strip in getattr(layer, "strips", []):
+                for cb in getattr(strip, "channelbags", []):
+                    cb_slot = getattr(cb, "slot", None)
+                    if cb_slot is None:
+                        continue
+                    if any("pose.bones[" in fc.data_path for fc in getattr(cb, "fcurves", [])):
+                        pose_slots.append(cb_slot)
+    for slot in pose_slots:
+        if getattr(slot, "name_display", "") == arm_obj.name:
+            return slot
+    if pose_slots:
+        return pose_slots[0]
+    for slot in slots:
+        if getattr(slot, "target_id_type", "OBJECT") == "OBJECT" and getattr(slot, "name_display", "") == arm_obj.name:
+            return slot
+    for slot in slots:
+        if getattr(slot, "target_id_type", "OBJECT") == "OBJECT":
+            return slot
+    return None
+
+
+def _assign_object_action_slot(arm_obj, anim_data, action):
+    """Assigns action and compatible Blender 5 Armature slot if present."""
+    anim_data.action = action
+    if hasattr(anim_data, "action_slot"):
+        slot = _find_armature_action_slot(arm_obj, action)
+        if slot is not None:
+            anim_data.action_slot = slot
+
+
+def _restore_armature_transform(arm, saved_trs):
+    arm.location = saved_trs["loc"].copy()
+    arm.rotation_mode = saved_trs["rot_mode"]
+    arm.rotation_euler = saved_trs["rot_euler"].copy()
+    arm.rotation_quaternion = saved_trs["rot_quat"].copy()
+    arm.scale = saved_trs["scale"].copy()
 
 
 def extract_rig_and_actions():
@@ -387,11 +444,20 @@ def extract_rig_and_actions():
     saved_arm_state = {}
     try:
         for arm in armatures:
-            saved_arm_state[arm.name] = (
-                arm.data.pose_position,
-                arm.animation_data.action if arm.animation_data else None,
-                getattr(arm.animation_data, "action_slot", None) if arm.animation_data else None,
-            )
+            ad = arm.animation_data
+            saved_arm_state[arm.name] = {
+                "pose_pos": arm.data.pose_position,
+                "action": ad.action if ad else None,
+                "action_slot": getattr(ad, "action_slot", None) if ad else None,
+                "use_nla": ad.use_nla if ad else False,
+                "loc": arm.location.copy(),
+                "rot_mode": arm.rotation_mode,
+                "rot_euler": arm.rotation_euler.copy(),
+                "rot_quat": arm.rotation_quaternion.copy(),
+                "scale": arm.scale.copy(),
+            }
+            if ad is not None:
+                ad.use_nla = False
             arm.data.pose_position = "REST"
         scene.frame_set(saved_frame)
         bpy.context.view_layer.update()
@@ -415,6 +481,8 @@ def extract_rig_and_actions():
 
         clips = []
         for action in sorted(bpy.data.actions, key=lambda a: a.name):
+            if not _action_has_pose_bone_curves(action):
+                continue
             f0, f1 = action.frame_range
             start_frame = int(math.floor(f0))
             end_frame = int(math.ceil(f1))
@@ -423,9 +491,13 @@ def extract_rig_and_actions():
 
             tracks_by_key = {}
             for arm in armatures:
+                _restore_armature_transform(arm, saved_arm_state[arm.name])
+                for pbone in arm.pose.bones:
+                    pbone.matrix_basis.identity()
                 if arm.animation_data is None:
                     arm.animation_data_create()
-                _assign_object_action_slot(arm.animation_data, action)
+                arm.animation_data.use_nla = False
+                _assign_object_action_slot(arm, arm.animation_data, action)
                 for bname in arm.data.bones.keys():
                     tracks_by_key[(arm.name, bname)] = []
 
@@ -433,6 +505,7 @@ def extract_rig_and_actions():
                 scene.frame_set(frame)
                 bpy.context.view_layer.update()
                 for arm in armatures:
+                    _restore_armature_transform(arm, saved_arm_state[arm.name])
                     for pbone in arm.pose.bones:
                         tracks_by_key[(arm.name, pbone.name)].append(
                             mat_blend_to_gl_trs(arm.matrix_world @ pbone.matrix)
@@ -456,6 +529,24 @@ def extract_rig_and_actions():
                 "tracks": tracks,
             })
 
+        clip_names = {c["name"] for c in clips}
+        if "train_leave" in clip_names and "train_enter" not in clip_names:
+            leave_clip = next(c for c in clips if c["name"] == "train_leave")
+            enter_tracks = []
+            for tr in leave_clip["tracks"]:
+                enter_tracks.append({
+                    "armature": tr["armature"],
+                    "bone": tr["bone"],
+                    "samples": list(reversed(tr["samples"])),
+                })
+            clips.append({
+                "name": "train_enter",
+                "fps": leave_clip["fps"],
+                "duration_sec": leave_clip["duration_sec"],
+                "tracks": enter_tracks,
+            })
+            clips.sort(key=lambda c: c["name"])
+
         return {
             "schema_version": 1,
             "coordinate_space": "opengl_y_up",
@@ -465,12 +556,14 @@ def extract_rig_and_actions():
         }
     finally:
         for arm in armatures:
-            pose_pos, orig_act, orig_slot = saved_arm_state[arm.name]
-            arm.data.pose_position = pose_pos
+            st = saved_arm_state[arm.name]
+            _restore_armature_transform(arm, st)
+            arm.data.pose_position = st["pose_pos"]
             if arm.animation_data is not None:
-                arm.animation_data.action = orig_act
+                arm.animation_data.use_nla = st["use_nla"]
+                arm.animation_data.action = st["action"]
                 if hasattr(arm.animation_data, "action_slot"):
-                    arm.animation_data.action_slot = orig_slot
+                    arm.animation_data.action_slot = st["action_slot"]
         scene.frame_set(saved_frame)
         bpy.context.view_layer.update()
 

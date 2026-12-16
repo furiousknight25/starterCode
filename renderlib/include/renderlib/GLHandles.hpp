@@ -5,33 +5,36 @@
 
 namespace renderlib {
 
+//perhaps look into using template + aliases, idk if I have time to learn that though
+//I wonder why people use this naming scheme as glhandles
+
 /// Move-only RAII wrapper for OpenGL buffer objects (VBO, EBO, UBO, PBO).
 class GLBuffer {
 public:
-    GLBuffer() = default;
-    ~GLBuffer() { reset(); }
+    GLBuffer() = default; // hm what is the default
+    ~GLBuffer() { reset(); }//frees from gpu on reset
 
-    GLBuffer(const GLBuffer&) = delete;
-    GLBuffer& operator=(const GLBuffer&) = delete;
+    GLBuffer(const GLBuffer&) = delete; // does not allow a constructer with a reference
+    GLBuffer& operator=(const GLBuffer&) = delete; //does not allow assignment 
 
-    GLBuffer(GLBuffer&& other) noexcept : m_id(std::exchange(other.m_id, 0)) {}
-    GLBuffer& operator=(GLBuffer&& other) noexcept {
+    GLBuffer(GLBuffer&& other) noexcept : m_id(std::exchange(other.m_id, 0)) {} //allows assignment with r values cus the r value bouta die, but hm, when does this realistically heppen
+    GLBuffer& operator=(GLBuffer&& other) noexcept { //still kinda forgot how noexcept works
         if (this != &other) {
             reset();
-            m_id = std::exchange(other.m_id, 0);
+            m_id = std::exchange(other.m_id, 0); //safe way to transfer ids, although I wonder why you would do this
         }
-        return *this;
+        return *this; //why return jut the pointer
     }
 
     void create() {
-        reset();
-        glGenBuffers(1, &m_id);
+        reset(); //forces there to always be one version with this name
+        glGenBuffers(1, &m_id);//keep in mind m_id is changed
     }
 
     void reset() {
         if (m_id != 0) {
-            glDeleteBuffers(1, &m_id);
-            m_id = 0;
+            glDeleteBuffers(1, &m_id);//free from gpu mem
+            m_id = 0;//clear the id
         }
     }
 
@@ -42,6 +45,7 @@ private:
     GLuint m_id = 0;
 };
 
+//EVERYTHING ELSE IS THA SAME
 /// Move-only RAII wrapper for OpenGL Vertex Array Objects.
 class GLVertexArray {
 public:
@@ -72,6 +76,7 @@ public:
         }
     }
 
+    
     GLuint id() const { return m_id; }
     bool valid() const { return m_id != 0; }
 
@@ -191,3 +196,5 @@ private:
 };
 
 } // namespace renderlib
+
+//GRAHHH HAHAH WAHHHHh

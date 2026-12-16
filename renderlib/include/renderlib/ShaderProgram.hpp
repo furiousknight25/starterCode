@@ -12,7 +12,7 @@
 
 namespace renderlib {
 
-/// Safe, RAII OpenGL shader program with cached uniform locations and UBO block bindings.
+/// Safe, RAII OpenGL shader program with cached uniform locations and UBO block bindings. RAII == resource aquisition is initilization, gotta remember that
 class ShaderProgram {
 public:
     ShaderProgram() = default;
@@ -21,7 +21,7 @@ public:
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
 
-    ShaderProgram(ShaderProgram&& other) noexcept;
+    ShaderProgram(ShaderProgram&& other) noexcept; //so this is allowed? no except is still kind abstract to me
     ShaderProgram& operator=(ShaderProgram&& other) noexcept;
 
     /// Compiles and links vertex + fragment shaders from disk without exiting on failure.
