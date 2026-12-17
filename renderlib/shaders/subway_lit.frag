@@ -1,7 +1,7 @@
 #version 410 core
 
 // Pass 3 (Basic Lighting + UV PaintAtlas) Fragment Shader:
-// 1. Sample material albedo and alpha cutout.
+// 1. Sample material albedo.
 // 2. Override baseColor wherever ink was stamped into uPaintAtlas.
 // 3. Shade using a single world-space point light (Ambient + Diffuse + Blinn-Phong Specular).
 // 4. Encode linear color to sRGB display gamma.
@@ -15,7 +15,7 @@ layout(std140) uniform FrameUBO {
     vec4 uViewport;
 };
 
-// Single hardcoded point light uniforms (kept minimal for teaching basic Blinn-Phong).
+// Single point light uniforms for basic Blinn-Phong lighting.
 uniform vec3 uLightPos;
 uniform vec3 uLightColor;
 uniform vec3 uAmbientColor;
@@ -23,35 +23,24 @@ uniform vec3 uAmbientColor;
 uniform sampler2D uAlbedoTex;
 uniform sampler2D uPaintAtlas;
 
-uniform vec2 uAlbedoUVScale;
 uniform vec4 uAtlasRect;
 uniform vec3 uBaseDiffuse;
 uniform vec3 uSpecularColor;
 uniform float uShininess;
-uniform float uMaterialAlpha;
-uniform int uPaintable;
 
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec2 vUV;
 
 void main() {
-    vec4 texAlbedo = texture(uAlbedoTex, vUV * uAlbedoUVScale);
-    float finalAlpha = texAlbedo.a * uMaterialAlpha;
-    if (finalAlpha < 0.5) {
-        discard;
-    }
+    vec3 baseColor = texture(uAlbedoTex, vUV).rgb * uBaseDiffuse;
 
-    vec3 baseColor = texAlbedo.rgb * uBaseDiffuse;
-
-    // Sample this mesh's allocated tile inside the PaintAtlas FBO texture.
-    if (uPaintable == 1) {
-        vec2 paintUV = uAtlasRect.xy + clamp(vUV, 0.0, 1.0) * uAtlasRect.zw;
-        vec4 paint = texture(uPaintAtlas, paintUV);
-        if (paint.a > 0.1) {
-            // PaintAtlas stores sRGB paint values; convert to linear space before lighting.
-            baseColor = pow(paint.rgb, vec3(2.2));
-        }
+    // Every surface is paintable: sample this object's tile inside uPaintAtlas.
+    vec2 paintUV = uAtlasRect.xy + clamp(vUV, 0.0, 1.0) * uAtlasRect.zw;
+    vec4 paint = texture(uPaintAtlas, paintUV);
+    if (paint.a > 0.1) {
+        // PaintAtlas stores sRGB paint values; convert to linear space before lighting.
+        baseColor = pow(paint.rgb, vec3(2.2));
     }
 
     // Standard Blinn-Phong vectors: Normal (N), Light dir (L), View dir (V), Half vector (H).
@@ -65,7 +54,6 @@ void main() {
     vec3 V = normalize(uEyePosWorld.xyz - vWorldPos);
     vec3 H = normalize(L + V);
 
-    // Gentle distance falloff so one light keeps the whole subway station legible.
     float atten = 1.0 / (1.0 + 0.002 * dist * dist);
 
     // 1) Ambient term

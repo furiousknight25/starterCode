@@ -106,7 +106,7 @@ inline void PaintAtlas::clearSlot(int slotIndex) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-inline glm::vec4 PaintAtlas::tileRect(int slotIndex) const { //not sure why this is used at all
+inline glm::vec4 PaintAtlas::tileRect(int slotIndex) const { // transforms the "local" pixels to global
     if (slotIndex < 0 || slotIndex >= totalSlots() || m_gridDim <= 0) {
         return glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
     }

@@ -16,15 +16,11 @@ layout(std140) uniform FrameUBO {
 };
 
 uniform mat4 uModel;
-uniform vec2 uAlbedoUVScale;
 
 // Matches subway_lit.vert so Pass 3 GL_LEQUAL matches Pass 1 depth bit-for-bit.
 invariant gl_Position;
 
-out vec2 vUV;
-
 void main() {
-    vUV = in_UV * uAlbedoUVScale;
     vec4 worldPos = uModel * vec4(in_Position, 1.0);
     gl_Position = uProj * uView * worldPos;
 }

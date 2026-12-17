@@ -7,7 +7,7 @@
 
 layout(location = 0) out vec4 out_PaintColor;
 
-layout(std140) uniform FrameUBO {
+layout(std140) uniform FrameUBO { //basic uniforms
     mat4 uView;
     mat4 uProj;
     vec4 uEyePosWorld;
@@ -33,7 +33,7 @@ void main() {
     }
     vec3 ndc = vClipPos.xyz / vClipPos.w;
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0 || ndc.z < -1.0 || ndc.z > 1.0) {
-        discard;
+        discard; //check the clip space, is this what scissoring is?
     }
 
     // Occlusion check: if something closer wrote to uSceneDepthTex in Pass 1, don't paint behind it.

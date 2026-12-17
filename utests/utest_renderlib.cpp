@@ -4,9 +4,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -42,35 +42,35 @@ TEST_CASE("ModelOBJ bounds handles all-negative vertex coordinates", "[model_obj
     fs::remove(tmpObj);
 }
 
-TEST_CASE("parseObjScene preserves subway.obj objects and Blender -s UV scales", "[renderlib]") {
-    const fs::path subwayPath = fs::path(STARTERCODE_SOURCE_DIR) / "OpenGL" / "subway.obj";
-    REQUIRE(fs::exists(subwayPath));
+TEST_CASE("parseObjScene loads MainScene objects, materials, and paint slots", "[renderlib]") {
+    const fs::path scenePath = fs::path(STARTERCODE_SOURCE_DIR) / "renderlib" / "MainScene" / "coremodels.mtl.obj";
+    REQUIRE(fs::exists(scenePath));
 
-    renderlib::SceneMeshCPU cpu;
+    renderlib::SceneMesh mesh;
     std::string err;
-    REQUIRE(renderlib::parseObjScene(subwayPath.string(), cpu, err));
+    REQUIRE(renderlib::parseObjScene(scenePath.string(), mesh, err));
     INFO(err);
 
-    REQUIRE(cpu.vertices.size() > 1000);
-    REQUIRE(cpu.subMeshes.size() >= 40);
+    REQUIRE(mesh.vertices.size() > 1000);
+    REQUIRE(mesh.subMeshes.size() == 5);
+    REQUIRE(mesh.paintSlotCount == 5);
 
-    bool foundDoor = false;
-    bool foundWallTilingScale = false;
-    for (const auto& sm : cpu.subMeshes) {
-        if (sm.objectName == "doorl" || sm.objectName == "leftdoor") {
-            foundDoor = true;
-        }
-        const auto& mat = cpu.materials[static_cast<size_t>(sm.materialIndex)];
-        if (mat.name == "walltiling") {
-            REQUIRE(mat.albedoUVScale.x > 40.0f);
-            REQUIRE(mat.albedoUVScale.y > 90.0f);
-            REQUIRE(fs::exists(mat.colorMapPath));
-            foundWallTilingScale = true;
+    std::set<std::string> names;
+    std::set<int> slots;
+    bool foundSphereTexture = false;
+    for (const auto& sm : mesh.subMeshes) {
+        names.insert(sm.objectName);
+        slots.insert(sm.paintSlot);
+        const auto& mat = mesh.materials[static_cast<size_t>(sm.materialIndex)];
+        if (mat.name == "Material.001") {
+            REQUIRE(fs::exists(mat.texturePath));
+            foundSphereTexture = true;
         }
     }
 
-    REQUIRE(foundDoor);
-    REQUIRE(foundWallTilingScale);
+    REQUIRE(names == std::set<std::string>{"Suzanne", "Suzanne.001", "Cube", "Cone", "Torus"});
+    REQUIRE(slots == std::set<int>{0, 1, 2, 3, 4});
+    REQUIRE(foundSphereTexture);
 }
 
 TEST_CASE("SubwayRenderer renders Blinn-Phong scene and splats UV paint into PaintAtlas", "[renderlib][gl]") {
@@ -81,21 +81,21 @@ TEST_CASE("SubwayRenderer renders Blinn-Phong scene and splats UV paint into Pai
         return;
     }
 
-    const fs::path subwayPath = fs::path(STARTERCODE_SOURCE_DIR) / "OpenGL" / "subway.obj";
+    const fs::path scenePath = fs::path(STARTERCODE_SOURCE_DIR) / "renderlib" / "MainScene" / "coremodels.mtl.obj";
     const fs::path shaderDir = fs::path(STARTERCODE_SOURCE_DIR) / "renderlib" / "shaders";
 
     renderlib::SubwayRenderer renderer;
     REQUIRE(renderer.init(256, 256, shaderDir.string(), err));
-    REQUIRE(renderer.loadSubwayScene(subwayPath.string(), err));
+    REQUIRE(renderer.loadScene(scenePath.string(), err));
 
     renderer.renderFrame();
     std::vector<uint8_t> beforeRgba;
     renderer.readColorPixelsTopDown(beforeRgba);
     REQUIRE(beforeRgba.size() == 256u * 256u * 4u);
 
-    // Splat Amber and Teal ink onto visible subway geometry.
-    renderer.splatInk(glm::vec2(96.0f, 128.0f), 32.0f, true);
-    renderer.splatInk(glm::vec2(165.0f, 128.0f), 32.0f, false);
+    // Splat Amber and Teal ink onto the centered MainScene geometry.
+    renderer.splatInk(glm::vec2(115.0f, 128.0f), 40.0f, true);
+    renderer.splatInk(glm::vec2(141.0f, 128.0f), 40.0f, false);
     renderer.renderFrame();
 
     std::vector<uint8_t> afterRgba;

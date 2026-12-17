@@ -24,12 +24,12 @@ namespace {
 constexpr int kDefaultSize = 1080;
 
 std::string resolveExistingPath(const std::string& relPath, const std::string& sourceRoot) {
-    if (fs::exists(relPath)) {
-        return relPath;
-    }
     fs::path fromSrc = fs::path(sourceRoot) / relPath;
     if (fs::exists(fromSrc)) {
         return fromSrc.string();
+    }
+    if (fs::exists(relPath)) {
+        return relPath;
     }
     return relPath;
 }
@@ -49,6 +49,12 @@ bool writeRgbaPng(const std::string& path, const std::vector<uint8_t>& rgba, int
     return true;
 }
 
+void directionToYawPitchDeg(const glm::vec3& dir, float& outYawDeg, float& outPitchDeg) {
+    const glm::vec3 d = glm::normalize(dir);
+    outPitchDeg = glm::degrees(std::asin(std::clamp(d.y, -0.99f, 0.99f)));
+    outYawDeg = glm::degrees(std::atan2(d.z, d.x));
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -58,7 +64,7 @@ int main(int argc, char* argv[]) {
     const std::string sourceRoot = ".";
 #endif
 
-    std::string subwayPath = resolveExistingPath("OpenGL/subway.obj", sourceRoot);
+    std::string scenePath = resolveExistingPath("renderlib/MainScene/coremodels.mtl.obj", sourceRoot);
     std::string shaderDir = resolveExistingPath("renderlib/shaders", sourceRoot);
 #ifdef RENDERLIB_DEFAULT_SHADER_DIR
     if (!fs::exists(shaderDir)) {
@@ -71,8 +77,8 @@ int main(int argc, char* argv[]) {
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--subway" && i + 1 < argc) {
-            subwayPath = argv[++i];
+        if ((arg == "--scene" || arg == "--subway") && i + 1 < argc) {
+            scenePath = argv[++i];
         } else if (arg == "--size" && i + 1 < argc) {
             renderSize = std::max(128, std::stoi(argv[++i]));
         } else if (arg == "--dump-frame" && i + 1 < argc) {
@@ -95,30 +101,31 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    if (!renderer.loadSubwayScene(subwayPath, err)) {
-        std::cerr << "[subwayDebug] Failed to load subway scene: " << err << std::endl;
+    if (!renderer.loadScene(scenePath, err)) {
+        std::cerr << "[subwayDebug] Failed to load scene: " << err << std::endl;
         return 1;
     }
-    std::cout << "[subwayDebug] Loaded " << subwayPath
+    std::cout << "[subwayDebug] Loaded " << scenePath
               << " (" << renderer.subMeshCount() << " submeshes)" << std::endl;
 
-    const glm::vec3 kDefaultCamPos(7.36f, 5.63f, 5.25f);
-    const glm::vec3 kDefaultCamTarget(-8.50f, 5.63f, 5.25f);
-    constexpr float kDefaultFov = 61.045f;
+    const glm::vec3 kDefaultCamPos = renderer.defaultCameraPos();
+    const glm::vec3 kDefaultCamTarget = renderer.defaultCameraTarget();
+    constexpr float kDefaultFov = 55.0f;
 
     glm::vec3 camPos = kDefaultCamPos;
     glm::vec3 camTarget = kDefaultCamTarget;
     bool freeCam = false;
-    float yawDeg = 180.0f;
+    float yawDeg = -90.0f;
     float pitchDeg = 0.0f;
+    directionToYawPitchDeg(camTarget - camPos, yawDeg, pitchDeg);
     float brushRadius = 36.0f;
 
     renderer.setCamera(camPos, camTarget, kDefaultFov);
 
     if (offscreenMode) {
         renderer.renderFrame();
-        renderer.splatInk(glm::vec2(renderSize * 0.38f, renderSize * 0.52f), 65.0f, true);
-        renderer.splatInk(glm::vec2(renderSize * 0.62f, renderSize * 0.52f), 65.0f, false);
+        renderer.splatInk(glm::vec2(renderSize * 0.45f, renderSize * 0.50f), 75.0f, true);
+        renderer.splatInk(glm::vec2(renderSize * 0.55f, renderSize * 0.50f), 75.0f, false);
         renderer.renderFrame();
 
         std::vector<uint8_t> frameRgba;
@@ -133,7 +140,7 @@ int main(int argc, char* argv[]) {
               << "  Right Mouse Drag/Click: Splat TEAL ink (Team B)\n"
               << "  [ / ]                 : Shrink / Grow ink brush\n"
               << "  1 / 2 / 3             : View Lit Scene / 2D PaintAtlas / Depth Buffer\n"
-              << "  C                     : Toggle Station View <-> FreeCam\n"
+              << "  C                     : Toggle Default View <-> FreeCam\n"
               << "  WASD + Q/E + Arrows   : Move & look in FreeCam mode\n"
               << "  L                     : Move single point light to camera position\n"
               << "  T                     : Toggle GL_NEAREST / GL_LINEAR texture filter\n"
@@ -169,7 +176,10 @@ int main(int argc, char* argv[]) {
 
         if (keyJustPressed(GLFW_KEY_C, prevC)) {
             freeCam = !freeCam;
-            std::cout << "[Camera] " << (freeCam ? "FreeCam" : "Station Preset") << std::endl;
+            if (freeCam) {
+                directionToYawPitchDeg(camTarget - camPos, yawDeg, pitchDeg);
+            }
+            std::cout << "[Camera] " << (freeCam ? "FreeCam" : "Default Preset") << std::endl;
         }
         if (keyJustPressed(GLFW_KEY_L, prevL)) {
             renderer.setLight(camPos, glm::vec3(1.45f, 1.38f, 1.28f), glm::vec3(0.32f, 0.34f, 0.38f));
@@ -198,8 +208,8 @@ int main(int argc, char* argv[]) {
             camTarget = glm::mix(camTarget, kDefaultCamTarget, blend);
         } else {
             const float lookSpeed = 85.0f * dt;
-            if (glfwGetKey(win, GLFW_KEY_LEFT) == GLFW_PRESS) yawDeg += lookSpeed;
-            if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS) yawDeg -= lookSpeed;
+            if (glfwGetKey(win, GLFW_KEY_LEFT) == GLFW_PRESS) yawDeg -= lookSpeed;
+            if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS) yawDeg += lookSpeed;
             if (glfwGetKey(win, GLFW_KEY_UP) == GLFW_PRESS) pitchDeg = std::min(80.0f, pitchDeg + lookSpeed);
             if (glfwGetKey(win, GLFW_KEY_DOWN) == GLFW_PRESS) pitchDeg = std::max(-80.0f, pitchDeg - lookSpeed);
 

@@ -1,3 +1,47 @@
+# FINAL INSTRUCTIONS
+cmake --build buildVCPkg --target subwayDebug
+./buildVCPkg/OpenGL/subwayDebug to RUN
+
+  Left Mouse Drag/Click : Splat AMBER ink (Team A)
+  Right Mouse Drag/Click: Splat TEAL ink (Team B)
+  [ / ]                 : Shrink / Grow ink brush
+  1 / 2 / 3             : View Lit Scene / 2D PaintAtlas / Depth Buffer
+  C                     : Toggle Default View <-> FreeCam
+  WASD + Q/E + Arrows   : Move & look in FreeCam mode
+  L                     : Move single point light to camera position
+  T                     : Toggle GL_NEAREST / GL_LINEAR texture filter
+  R                     : Reset painted ink
+  ESC                   : Exit
+
+  THIS WAS AN AMAZING CLASS THANK YOU!!!!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
 ## HOW TO RENDER OPN GL STUFF
 
 ./buildVCPkg/OpenGL/glfwExample   

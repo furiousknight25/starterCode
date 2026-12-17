@@ -1,9 +1,9 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -16,7 +16,7 @@
 
 namespace renderlib {
 
-/// Interleaved 32-byte vertex sent to shaders at layout(location = 0, 1, 2).
+/// Interleaved 32-byte vertex matching layout(location = 0, 1, 2) in every shader.
 struct Vertex {
     glm::vec3 position{0.0f};
     glm::vec3 normal{0.0f, 0.0f, 1.0f};
@@ -24,51 +24,45 @@ struct Vertex {
 };
 static_assert(sizeof(Vertex) == 32, "Vertex must remain tightly packed 32 bytes");
 
-struct MaterialDef {
+/// Basic Blinn-Phong material parsed from .mtl plus its uploaded OpenGL albedo texture.
+struct Material {
     std::string name;
     glm::vec3 diffuse{1.0f};
     glm::vec3 specular{0.5f};
     float shininess = 32.0f;
-    float alpha = 1.0f;
-    glm::vec2 albedoUVScale{1.0f, 1.0f};
-    std::string colorMapPath;
-    bool hasMapD = false;
+    std::string texturePath;
+    GLTexture albedoTex;
 };
 
-struct SubMeshDef {
+/// Contiguous range of triangles in SceneMesh::vertices sharing one object and material.
+/// Each distinct OBJ object ('o') owns a PaintAtlas tile slot so [0..1] UVs never overlap.
+struct SubMesh {
     std::string objectName;
     int vertexOffset = 0;
     int vertexCount = 0;
     int materialIndex = 0;
-    int paintSlot = -1;
-    bool paintable = true;
+    int paintSlot = 0;
 };
 
-struct SceneMeshCPU {
+/// Complete CPU + GPU representation of an imported .obj/.mtl scene.
+struct SceneMesh {
     std::vector<Vertex> vertices;
-    std::vector<MaterialDef> materials;
-    std::vector<SubMeshDef> subMeshes;
-};
-
-struct MaterialGPU {
-    MaterialDef def;
-    GLTexture albedoTex;
-    bool usesTransparency = false;
-};
-
-struct SceneMeshGPU {
+    std::vector<Material> materials;
+    std::vector<SubMesh> subMeshes;
     GLVertexArray vao;
     GLBuffer vbo;
-    std::vector<SubMeshDef> subMeshes;
-    std::vector<MaterialGPU> materials;
+    glm::vec3 boundsMin{0.0f};
+    glm::vec3 boundsMax{0.0f};
+    int paintSlotCount = 0;
 };
 
-inline GLTexture createSolidTextureRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+/// 1x1 white fallback texture so untextured materials still work with (texColor * uBaseDiffuse).
+inline GLTexture createWhiteTextureRGBA8() {
     GLTexture tex;
     tex.create();
-    const uint8_t pixel[4] = {r, g, b, a};
+    const uint8_t white[4] = {255, 255, 255, 255};
     glBindTexture(GL_TEXTURE_2D, tex.id());
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -80,42 +74,18 @@ inline GLTexture createSolidTextureRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_
 /// Loads PNG/JPG pixels via stb_image and uploads them as an sRGB OpenGL texture.
 inline bool loadTextureRGBA8(const std::string& imagePath,
                              bool nearestFilter,
-                             bool respectAlpha,
                              GLTexture& outTex,
-                             bool& outHasPartialAlpha,
                              std::string& outError) {
-    outHasPartialAlpha = false;
+    // OpenGL UVs start at bottom-left, whereas image files start at top-left.
     stbi_set_flip_vertically_on_load(1);
 
-    int w = 0, h = 0, ch = 0;
+    int w = 0;
+    int h = 0;
+    int ch = 0;
     unsigned char* pixels = stbi_load(imagePath.c_str(), &w, &h, &ch, 4);
     if (!pixels) {
         outError = "stb_image failed to load texture: " + imagePath;
         return false;
-    }
-
-    const int pixelCount = w * h;
-    if (respectAlpha) {
-        int visibleCount = 0;
-        int translucentCount = 0;
-        uint8_t maxAlpha = 0;
-        for (int i = 0; i < pixelCount; ++i) {
-            const uint8_t a = pixels[i * 4 + 3];
-            maxAlpha = std::max(maxAlpha, a);
-            if (a > 16) {
-                ++visibleCount;
-                if (a < 235) {
-                    ++translucentCount;
-                }
-            }
-        }
-        // Binary cutouts (fences/signs) stay in opaque alpha-discard pass; glass stays blended.
-        outHasPartialAlpha = (visibleCount == 0) || (maxAlpha < 252) ||
-                             (static_cast<float>(translucentCount) / static_cast<float>(visibleCount) > 0.35f);
-    } else {
-        for (int i = 0; i < pixelCount; ++i) {
-            pixels[i * 4 + 3] = 255;
-        }
     }
 
     outTex.create();
@@ -133,10 +103,10 @@ inline bool loadTextureRGBA8(const std::string& imagePath,
     return true;
 }
 
-inline void setMaterialsTextureFilter(SceneMeshGPU& gpu, bool nearestFilter) {
+inline void setMaterialsTextureFilter(SceneMesh& mesh, bool nearestFilter) {
     const GLint minFilter = nearestFilter ? GL_NEAREST : GL_LINEAR_MIPMAP_LINEAR;
     const GLint magFilter = nearestFilter ? GL_NEAREST : GL_LINEAR;
-    for (auto& mat : gpu.materials) {
+    for (auto& mat : mesh.materials) {
         if (mat.albedoTex.valid()) {
             glBindTexture(GL_TEXTURE_2D, mat.albedoTex.id());
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
@@ -148,8 +118,15 @@ inline void setMaterialsTextureFilter(SceneMeshGPU& gpu, bool nearestFilter) {
 
 namespace detail {
 
+inline void trimCr(std::string& s) {
+    if (!s.empty() && s.back() == '\r') {
+        s.pop_back();
+    }
+}
+
+/// Parses basic Blinn-Phong properties (Kd, Ks, Ns, map_Kd) from an .mtl file.
 inline bool parseMtlFile(const std::string& mtlPath,
-                         std::vector<MaterialDef>& ioMaterials,
+                         std::vector<Material>& ioMaterials,
                          std::unordered_map<std::string, int>& ioMatMap) {
     std::ifstream ifs(mtlPath);
     if (!ifs.is_open()) {
@@ -170,47 +147,27 @@ inline bool parseMtlFile(const std::string& mtlPath,
         if (cmd == "newmtl") {
             std::string name;
             std::getline(iss >> std::ws, name);
-            if (!name.empty() && name.back() == '\r') name.pop_back();
+            trimCr(name);
             currentMat = static_cast<int>(ioMaterials.size());
             ioMatMap[name] = currentMat;
-            MaterialDef mat;
+            Material mat;
             mat.name = name;
             ioMaterials.push_back(std::move(mat));
-        } else if (currentMat < 0) {
-            continue;
-        } else {
-            MaterialDef& mat = ioMaterials[static_cast<size_t>(currentMat)];
+        } else if (currentMat >= 0) {
+            Material& mat = ioMaterials[static_cast<size_t>(currentMat)];
             if (cmd == "Kd") {
                 iss >> mat.diffuse.r >> mat.diffuse.g >> mat.diffuse.b;
             } else if (cmd == "Ks") {
                 iss >> mat.specular.r >> mat.specular.g >> mat.specular.b;
             } else if (cmd == "Ns") {
                 iss >> mat.shininess;
-                if (mat.shininess <= 0.001f) {
-                    mat.specular = glm::vec3(0.0f);
-                    mat.shininess = 1.0f;
-                }
-            } else if (cmd == "d") {
-                iss >> mat.alpha;
-            } else if (cmd == "map_d") {
-                mat.hasMapD = true;
+                mat.shininess = std::max(1.0f, mat.shininess);
             } else if (cmd == "map_Kd") {
-                std::string tok;
-                iss >> std::ws;
-                if (iss.peek() == '-') {
-                    iss >> tok;
-                    if (tok == "-s") {
-                        float sx = 1.0f, sy = 1.0f, sz = 1.0f;
-                        iss >> sx >> sy >> sz;
-                        mat.albedoUVScale = glm::vec2(sx, sy);
-                    }
-                    iss >> std::ws;
-                }
                 std::string texFile;
-                std::getline(iss, texFile);
-                if (!texFile.empty() && texFile.back() == '\r') texFile.pop_back();
+                std::getline(iss >> std::ws, texFile);
+                trimCr(texFile);
                 if (!texFile.empty()) {
-                    mat.colorMapPath = (mtlDir / texFile).lexically_normal().string();
+                    mat.texturePath = (mtlDir / texFile).lexically_normal().string();
                 }
             }
         }
@@ -218,6 +175,7 @@ inline bool parseMtlFile(const std::string& mtlPath,
     return true;
 }
 
+/// Splits an OBJ face token ("v", "v/vt", "v//vn", or "v/vt/vn") into 1-based indices.
 inline bool parseFaceCorner(const char* tok, int& v, int& vt, int& vn) {
     v = vt = vn = 0;
     if (std::sscanf(tok, "%d/%d/%d", &v, &vt, &vn) == 3) return true;
@@ -228,9 +186,9 @@ inline bool parseFaceCorner(const char* tok, int& v, int& vt, int& vn) {
 
 } // namespace detail
 
-/// Simple raw Wavefront .obj + .mtl loader grouping draws per object ('o') and material ('usemtl').
+/// Step 1 of asset setup: parse a triangulated .obj (+ optional .mtl) into CPU vertex/submesh arrays.
 inline bool parseObjScene(const std::string& objPath,
-                          SceneMeshCPU& outMesh,
+                          SceneMesh& outMesh,
                           std::string& outError) {
     std::ifstream ifs(objPath);
     if (!ifs.is_open()) {
@@ -238,25 +196,27 @@ inline bool parseObjScene(const std::string& objPath,
         return false;
     }
 
-    outMesh = SceneMeshCPU{};
-    MaterialDef fallbackMat;
+    outMesh = SceneMesh{};
+    Material fallbackMat;
     fallbackMat.name = "__default__";
-    outMesh.materials.push_back(fallbackMat);
+    outMesh.materials.push_back(std::move(fallbackMat));
 
     std::unordered_map<std::string, int> matMap{{"__default__", 0}};
     std::unordered_map<std::string, int> objectSlotMap;
     const std::filesystem::path objDir = std::filesystem::path(objPath).parent_path();
 
+    // OBJ files store positions, UVs, and normals in shared 1-based pools indexed by 'f'.
     std::vector<glm::vec3> positions;
     std::vector<glm::vec2> texCoords;
     std::vector<glm::vec3> normals;
 
     std::string curObject = "default";
     int curMatIdx = 0;
-    int curSlot = 0;
-    objectSlotMap[curObject] = curSlot;
-    int nextSlot = 1;
+    int nextSlot = 0;
     int activeSubMesh = -1;
+
+    glm::vec3 bMin(std::numeric_limits<float>::max());
+    glm::vec3 bMax(std::numeric_limits<float>::lowest());
 
     std::string line;
     while (std::getline(ifs, line)) {
@@ -281,18 +241,16 @@ inline bool parseObjScene(const std::string& objPath,
         } else if (cmd == "mtllib") {
             std::string mtlRel;
             std::getline(iss >> std::ws, mtlRel);
-            if (!mtlRel.empty() && mtlRel.back() == '\r') mtlRel.pop_back();
+            detail::trimCr(mtlRel);
             detail::parseMtlFile((objDir / mtlRel).lexically_normal().string(), outMesh.materials, matMap);
         } else if (cmd == "o") {
             std::getline(iss >> std::ws, curObject);
-            if (!curObject.empty() && curObject.back() == '\r') curObject.pop_back();
-            auto it = objectSlotMap.find(curObject);
-            curSlot = (it != objectSlotMap.end()) ? it->second : (objectSlotMap[curObject] = nextSlot++);
+            detail::trimCr(curObject);
             activeSubMesh = -1;
         } else if (cmd == "usemtl") {
             std::string matName;
             std::getline(iss >> std::ws, matName);
-            if (!matName.empty() && matName.back() == '\r') matName.pop_back();
+            detail::trimCr(matName);
             auto it = matMap.find(matName);
             curMatIdx = (it != matMap.end()) ? it->second : 0;
             activeSubMesh = -1;
@@ -302,11 +260,15 @@ inline bool parseObjScene(const std::string& objPath,
                 continue;
             }
             if (activeSubMesh < 0) {
-                SubMeshDef sm;
+                auto [slotIt, inserted] = objectSlotMap.emplace(curObject, nextSlot);
+                if (inserted) {
+                    ++nextSlot;
+                }
+                SubMesh sm;
                 sm.objectName = curObject;
                 sm.vertexOffset = static_cast<int>(outMesh.vertices.size());
                 sm.materialIndex = curMatIdx;
-                sm.paintSlot = curSlot;
+                sm.paintSlot = slotIt->second;
                 activeSubMesh = static_cast<int>(outMesh.subMeshes.size());
                 outMesh.subMeshes.push_back(std::move(sm));
             }
@@ -319,11 +281,16 @@ inline bool parseObjScene(const std::string& objPath,
                 }
                 Vertex vert;
                 vert.position = positions[static_cast<size_t>(vi - 1)];
+                bMin = glm::min(bMin, vert.position);
+                bMax = glm::max(bMax, vert.position);
                 if (vti > 0 && vti <= static_cast<int>(texCoords.size())) {
                     vert.texCoord = texCoords[static_cast<size_t>(vti - 1)];
                 }
                 if (vni > 0 && vni <= static_cast<int>(normals.size())) {
-                    vert.normal = glm::normalize(normals[static_cast<size_t>(vni - 1)]);
+                    const glm::vec3 n = normals[static_cast<size_t>(vni - 1)];
+                    if (glm::dot(n, n) > 1e-8f) {
+                        vert.normal = glm::normalize(n);
+                    }
                 }
                 outMesh.vertices.push_back(vert);
                 outMesh.subMeshes[static_cast<size_t>(activeSubMesh)].vertexCount += 1;
@@ -331,32 +298,35 @@ inline bool parseObjScene(const std::string& objPath,
         }
     }
 
-    if (outMesh.vertices.empty()) {
-        outError = "OBJ file produced zero vertices: " + objPath;
+    if (outMesh.vertices.empty() || outMesh.subMeshes.empty()) {
+        outError = "OBJ file produced zero triangles: " + objPath;
         return false;
     }
-    return !outMesh.subMeshes.empty();
+
+    outMesh.boundsMin = bMin;
+    outMesh.boundsMax = bMax;
+    outMesh.paintSlotCount = nextSlot;
+    return true;
 }
 
-/// Step 2 of asset setup: upload one VAO + VBO and all material textures to OpenGL.
-inline bool uploadSceneMeshGPU(const SceneMeshCPU& cpuMesh,
-                               bool nearestFilter,
-                               SceneMeshGPU& outGpu,
-                               std::string& outError) {
-    outGpu = SceneMeshGPU{};
-    outGpu.subMeshes = cpuMesh.subMeshes;
+/// Step 2 of asset setup: upload one VAO + VBO and each material's albedo texture to OpenGL.
+inline bool uploadSceneToGPU(SceneMesh& mesh, bool nearestFilter, std::string& outError) {
+    if (mesh.vertices.empty()) {
+        outError = "uploadSceneToGPU called with empty vertex buffer";
+        return false;
+    }
 
-    outGpu.vao.create();
-    outGpu.vbo.create();
+    mesh.vao.create();
+    mesh.vbo.create();
 
-    glBindVertexArray(outGpu.vao.id());
-    glBindBuffer(GL_ARRAY_BUFFER, outGpu.vbo.id());
+    glBindVertexArray(mesh.vao.id());
+    glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo.id());
     glBufferData(GL_ARRAY_BUFFER,
-                 static_cast<GLsizeiptr>(cpuMesh.vertices.size() * sizeof(Vertex)),
-                 cpuMesh.vertices.data(),
+                 static_cast<GLsizeiptr>(mesh.vertices.size() * sizeof(Vertex)),
+                 mesh.vertices.data(),
                  GL_STATIC_DRAW);
 
-    // Connect Vertex fields to shader layout(location = 0, 1, 2).
+    // Connect interleaved Vertex fields to shader layout(location = 0, 1, 2).
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, position)));
     glEnableVertexAttribArray(1);
@@ -366,42 +336,13 @@ inline bool uploadSceneMeshGPU(const SceneMeshCPU& cpuMesh,
 
     glBindVertexArray(0);
 
-    outGpu.materials.reserve(cpuMesh.materials.size());
-    for (const auto& matDef : cpuMesh.materials) {
-        MaterialGPU matGpu;
-        matGpu.def = matDef;
-        // Blender exports "Ns 0" before "Ks 0.5"; keep Ns <= 1.5 strictly matte regardless of line order.
-        if (matGpu.def.shininess <= 1.5f) {
-            matGpu.def.specular = glm::vec3(0.0f);
-        }
-        bool partialAlpha = false;
-        const bool respectAlpha = matDef.hasMapD || (matDef.alpha < 0.99f);
-        if (!matDef.colorMapPath.empty()) {
-            std::string texErr;
-            if (!loadTextureRGBA8(matDef.colorMapPath, nearestFilter, respectAlpha,
-                                  matGpu.albedoTex, partialAlpha, texErr)) {
-                matGpu.albedoTex = createSolidTextureRGBA8(
-                    static_cast<uint8_t>(std::clamp(matDef.diffuse.r, 0.0f, 1.0f) * 255.0f),
-                    static_cast<uint8_t>(std::clamp(matDef.diffuse.g, 0.0f, 1.0f) * 255.0f),
-                    static_cast<uint8_t>(std::clamp(matDef.diffuse.b, 0.0f, 1.0f) * 255.0f),
-                    255);
-            }
-        } else {
-            matGpu.albedoTex = createSolidTextureRGBA8(255, 255, 255, 255);
-        }
-        matGpu.usesTransparency = respectAlpha && (partialAlpha || (matDef.alpha < 0.99f));
-        outGpu.materials.push_back(std::move(matGpu));
-    }
-
-    for (auto& sm : outGpu.subMeshes) {
-        if (sm.materialIndex >= 0 && sm.materialIndex < static_cast<int>(outGpu.materials.size())) {
-            if (outGpu.materials[static_cast<size_t>(sm.materialIndex)].usesTransparency) {
-                sm.paintable = false;
-            }
+    for (auto& mat : mesh.materials) {
+        std::string texErr;
+        if (mat.texturePath.empty() || !loadTextureRGBA8(mat.texturePath, nearestFilter, mat.albedoTex, texErr)) {
+            mat.albedoTex = createWhiteTextureRGBA8();
         }
     }
 
-    (void)outError;
     return true;
 }
 
